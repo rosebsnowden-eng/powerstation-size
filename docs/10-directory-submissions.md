@@ -40,6 +40,15 @@ No app named **egolite** on this Mac. Used Google Chrome (Apple Events) and AdsP
 | 10015 | Form filled in Chrome (name/url/details/Free). Category/tag combobox still required; submit blocked. Sign-in wall. |
 | AlternativeTo / Product Hunt / SourceForge | Chrome tabs stuck on Cloudflare Turnstile. Need a human click. Tabs: T32 / T31 / T46. |
 
+## Xinquji 2026-11-13
+
+Email to hello@powerstationsize.com: product listed, homepage 7 days, claim for dofollow.
+
+- Product: https://xinquji.com/posts/860290 — **claimed 2026-11-12**. Creator `powerstationsize`. Publish week **2026-11-30**.
+- Claim: https://xinquji.com/posts/860290/claim — badge detected, 「认领成功」.
+- Footer badge: `https://xinquji.com/posts/860290/badge` → `/posts/860290`.
+- Outbound today: `https://powerstationsize.com/?ref=xinquji` with `rel="noreferrer noopener ugc"`. Site copy says dofollow unlocks in the publish week.
+
 ## Operator login required (do these, in this order)
 
 Copy from `docs/09-outreach-copy.md` when a form needs a blurb.

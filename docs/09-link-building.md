@@ -31,6 +31,7 @@ Do not buy directory packs. Do not swap links with unrelated blogs. Do not post 
 | Paggu | comment 331290 |
 | Uneed | scheduled 2027-05-31 https://www.uneed.best/edit/waiting-line/68970 |
 | BetaList | claim https://betalist.com/claim/HXG2rGiUjo8kscPLW6bKjnVSxqP5ByEg |
+| 新趣集 | claimed https://xinquji.com/posts/860290 publish week 2026-11-30 |
 
 Full 800+ pack triage: `docs/10-directory-submissions.md`.
 

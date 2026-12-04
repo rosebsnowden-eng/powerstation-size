@@ -78,7 +78,9 @@ const orgSchema = {
     <meta name="twitter:image" content={image} />
     <meta name="theme-color" content="#2f5c3a" />
     <script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} />
+    <!--email_off-->
     <script type="application/ld+json" set:html={JSON.stringify(orgSchema)} />
+    <!--/email_off-->
   </head>
   <body class="bg-ink-50 text-ink-900 dark:bg-ink-950 dark:text-ink-100 antialiased">
     <a
@@ -116,6 +118,16 @@ const orgSchema = {
             ))
           }
         </nav>
+        {
+          !isCurrent('/calculator/') && (
+            <a
+              href={path === '/' ? '#calculator' : '/calculator/'}
+              class="press hidden min-h-10 shrink-0 items-center rounded-[var(--radius-control)] bg-moss-700 px-3.5 text-sm font-semibold text-white hover:bg-moss-600 sm:inline-flex"
+            >
+              Open calculator
+            </a>
+          )
+        }
 
         <details class="ml-auto sm:hidden">
           <summary
@@ -140,6 +152,16 @@ const orgSchema = {
                   {item.label}
                 </a>
               ))
+            }
+            {
+              !isCurrent('/calculator/') && (
+                <a
+                  href={path === '/' ? '#calculator' : '/calculator/'}
+                  class="press mt-1 block rounded-[var(--radius-control)] bg-moss-700 px-3 py-2.5 text-sm font-semibold text-white"
+                >
+                  Open calculator
+                </a>
+              )
             }
             <a
               href="/about/"
@@ -209,6 +231,17 @@ const orgSchema = {
                   rel="noopener"
                 >
                   Source on GitHub
+                </a>
+              </li>
+              <li>
+                <a class="inline-block" href="https://xinquji.com/posts/860290">
+                  <img
+                    class="h-[40px] w-auto"
+                    src="https://xinquji.com/posts/860290/badge"
+                    width="200"
+                    height="54"
+                    alt="Featured on 新趣集"
+                  />
                 </a>
               </li>
             </ul>
