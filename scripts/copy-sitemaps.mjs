@@ -28,6 +28,7 @@ console.log('copied sitemap aliases over the old Astro index files');
 const retiredAssets = [
   'Base.ClgxraW6.css',
   'Base.Ch7jr7jV.css',
+  'Base.OMxznuEQ.css',
   'Calculator.astro_astro_type_script_index_0_lang.F50Ozuzd.js',
   'Calculator.astro_astro_type_script_index_0_lang.CyyYJpxc.js',
 ];
