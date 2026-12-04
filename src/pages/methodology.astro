@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import { site } from '../data/site.ts';
 import {
   INVERTER_EFFICIENCY,
+  DC_CONVERSION_EFFICIENCY,
   RESERVE_FACTOR,
   USABLE_CAPACITY_FACTOR,
 } from '../lib/calculate.ts';
@@ -16,12 +17,12 @@ const steps = [
   {
     title: 'Recommended nameplate capacity',
     formula: '(daily Wh / inverter efficiency) x reserve margin',
-    body: 'The inverter converts battery DC to household AC at a loss. Dividing by efficiency makes that loss increase the battery you should shop for, instead of ignoring it. The reserve covers ageing, cold weather, and the gap between a lab figure and a house. Defaults are 0.85 and 1.20. The tool exposes 0.80 / 0.85 / 0.90 and 1.15 / 1.20 / 1.35.',
+    body: 'The inverter converts battery DC to household AC at a loss. Dividing by efficiency makes that loss increase the battery you should shop for, instead of ignoring it. A row set to DC divides by 0.90 instead, because that path skips the inverter. The reserve covers ageing, cold weather, and the gap between a lab figure and a house. Defaults are 0.85 and 1.20. The tool exposes 0.80 / 0.85 / 0.90 and 1.15 / 1.20 / 1.35.',
   },
   {
     title: 'Surge check',
     formula: 'max(single device surge) <= station inverter surge',
-    body: 'The check compares only the largest recorded single-device startup surge with the station rating. It does not add other running loads, simultaneous starts, or surge duration. A passing estimate is not confirmation that a device will start. If the station only publishes a resistive boost (X-Boost, Power Lifting, SurgePad), that peak is not used. A known motor surge is then surge_unverified, not cleared.',
+    body: 'The check compares only the largest recorded single-device startup surge on the AC path with the station rating. A DC load is left out of that inverter check. It does not add other running loads, simultaneous starts, or surge duration. A passing estimate is not confirmation that a device will start. If the station only publishes a resistive boost (X-Boost, Power Lifting, SurgePad), that peak is not used. A known motor surge is then surge_unverified, not cleared.',
   },
   {
     title: 'Continuous output check',
@@ -81,7 +82,9 @@ const steps = [
       before dividing by average draw. This is a combined planning allowance for usable battery
       energy, conversion losses, and self-consumption, not a measured value for every model or a
       statement about its output voltage. It does not apply the sizing calculator's inverter
-      efficiency factor a second time. Actual usable energy varies with the station and load.
+      efficiency factor a second time. A DC row is scaled by the ratio of the inverter efficiency
+      to the {DC_CONVERSION_EFFICIENCY.toFixed(2)} DC conversion efficiency, so that path can last
+      longer. An AC load is unchanged. Actual usable energy varies with the station and load.
     </p>
 
     <h2 class="mt-12 text-xl font-semibold tracking-tight">Worked example</h2>

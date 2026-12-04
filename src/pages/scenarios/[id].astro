@@ -164,6 +164,21 @@ const breadcrumbSchema = {
       <p class="mt-5 max-w-[68ch] border-t border-ink-100 pt-4 text-sm text-ink-600 dark:border-ink-800 dark:text-ink-300">
         {current.insight}
       </p>
+      {
+        current.medical && (
+          <div class="mt-4 space-y-3 text-sm text-ink-600 dark:text-ink-300">
+            <p class="max-w-[68ch]">
+              Many CPAP machines can run from a DC adapter. In the calculator, DC on that row uses a
+              90 percent conversion efficiency instead of the inverter and can extend the estimated
+              runtime. That is an energy estimate, not a statement about your machine.
+            </p>
+            <p class="max-w-[68ch]">
+              A portable power station's pass-through or EPS switchover time varies by model. It is
+              not a substitute for a medical-grade UPS. Check the device manufacturer's guidance.
+            </p>
+          </div>
+        )
+      }
     </section>
 
     <section class="mt-10">

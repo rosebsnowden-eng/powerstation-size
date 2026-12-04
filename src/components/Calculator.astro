@@ -7,7 +7,6 @@
 import { devices } from '../data/devices.ts';
 import db from '../data/power-stations.json';
 import { scenarios, scenarioQuery } from '../data/scenarios.ts';
-import Disclaimer from './Disclaimer.astro';
 
 const deviceIcons: Record<string, string> = {
   'cpap-no-humidifier':
@@ -102,6 +101,8 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
         group: d.group,
         source_type: d.source_type,
         note: d.note ?? null,
+        dc_capable: d.dcCapable === true,
+        default_power_path: d.defaultPowerPath === 'dc' ? 'dc' : 'ac',
       })),
     })}
   />
@@ -284,7 +285,10 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
 
       <details class="accordion-card rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 dark:border-ink-800 dark:bg-ink-900">
         <summary class="cursor-pointer text-sm font-semibold">
-          <span>Backup days, solar, and constants</span>
+          <span class="min-w-0">
+            <span class="block">Backup days, solar, and constants</span>
+            <span id="constants-summary" class="mt-0.5 block text-xs font-medium normal-case tracking-normal text-ink-500 dark:text-ink-400">1 day · 5 sun hrs · 85%</span>
+          </span>
           <span class="acc-badge" aria-hidden="true">
             <span class="acc-text">Show</span>
             <svg class="acc-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -376,7 +380,11 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
         Copy shareable link
       </button>
       <p id="copy-status" class="text-center text-xs text-ink-500" role="status"></p>
-      <Disclaimer medical electrical />
+      <p class="text-center text-sm leading-6 text-ink-500 dark:text-ink-400">
+        <a class="underline decoration-ink-300 underline-offset-2 hover:text-ink-900 dark:hover:text-white" href="#important-limitations">
+          Estimates only, not medical or electrical advice. See details below.
+        </a>
+      </p>
     </div>
   </div>
 </section>
@@ -390,6 +398,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
     matchStations,
     catalogLimit,
     solarArrayFit,
+    DC_CONVERSION_EFFICIENCY,
   } from '../lib/calculate.ts';
   import type { DeviceInput, StationSpec, LoadSummary } from '../lib/calculate.ts';
 
@@ -433,6 +442,8 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
       default_hours: number;
       source_type?: string;
       note?: string | null;
+      dc_capable?: boolean;
+      default_power_path?: 'ac' | 'dc';
     }
   > = Object.fromEntries(
     JSON.parse(document.getElementById('device-json')?.textContent ?? '{"devices":[]}').devices.map((d: { id: string }) => [d.id, d]),
@@ -486,6 +497,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
     compareGrid: document.getElementById('compare-grid') as HTMLElement,
     copy: document.getElementById('copy-link') as HTMLElement,
     status: document.getElementById('copy-status') as HTMLElement,
+    constantsSummary: document.getElementById('constants-summary') as HTMLElement,
   };
 
   const fmt = (n: number, unit: string, digits = 0) =>
@@ -502,7 +514,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
           .filter((s) => s.brand === brand)
           .map((s) => {
             const tag = s.peak_is_surge ? 'surge verified' : 'boost, not surge';
-            return `<option value="${s.id}">${esc(s.model)} · ${s.capacity_wh.toLocaleString('en-US')} Wh · ${tag}</option>`;
+            return `<option value="${s.id}">${esc(s.brand)} ${esc(s.model)} · ${s.capacity_wh.toLocaleString('en-US')} Wh · ${tag}</option>`;
           })
           .join('');
         return `<optgroup label="${esc(brand)}">${options}</optgroup>`;
@@ -622,6 +634,10 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
         hours: meta.default_hours,
         dutyCycle: meta.duty_cycle,
         surgeWatts: meta.surge_w,
+        // 12V fridge starts on DC. CPAP, phone, and laptop can switch to DC
+        // but stay on AC until the reader does. Scenario URLs without a path
+        // stay on AC in applyLoadParam, so published pages do not move.
+        powerPath: meta.dc_capable && meta.default_power_path === 'dc' ? 'dc' : 'ac',
       });
     }
     renderList();
@@ -635,6 +651,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
       hours: 4,
       dutyCycle: 1,
       surgeWatts: null,
+      powerPath: 'ac',
     });
     renderList();
   }
@@ -649,16 +666,30 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
       const sourceNote = meta?.source_type
         ? `<p class="mt-1 text-[11px] text-ink-500">${esc(meta.source_type)}${meta.note ? ` · ${esc(meta.note)}` : ''}</p>`
         : '';
+      const path = row.powerPath === 'dc' ? 'dc' : 'ac';
+      const pathToggle = meta?.dc_capable
+        ? `<span class="path-toggle" role="group" aria-label="Power path for ${esc(row.label)}">
+            <button type="button" data-path="ac" data-index="${index}" aria-pressed="${path === 'ac'}">AC</button>
+            <button type="button" data-path="dc" data-index="${index}" aria-pressed="${path === 'dc'}">DC</button>
+          </span>`
+        : '';
+      const dcNote = path === 'dc'
+        ? `<p class="mt-1 text-[11px] text-ink-500">DC port. Not counted toward inverter surge.</p>`
+        : '';
       const div = document.createElement('div');
       div.className = 'load-row';
       div.innerHTML = `
         <div class="name-cell">
           <div class="flex items-center justify-between gap-2">
             <span class="field-label">Appliance</span>
-            <span data-daily-wh class="tabular rounded bg-ink-100 px-1.5 py-0.5 text-[11px] font-semibold text-moss-700 dark:bg-ink-800 dark:text-moss-300">${dailyWh} Wh/day</span>
+            <span class="flex items-center gap-2">
+              ${pathToggle}
+              <span data-daily-wh class="tabular rounded bg-ink-100 px-1.5 py-0.5 text-[11px] font-semibold text-moss-700 dark:bg-ink-800 dark:text-moss-300">${dailyWh} Wh/day</span>
+            </span>
           </div>
           <input class="name-input" data-field="label" data-index="${index}" value="${esc(row.label)}" aria-label="Appliance name" />
           ${sourceNote}
+          ${dcNote}
         </div>
         <label>
           <span class="field-label">Watts</span>
@@ -676,7 +707,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
         </label>
         <label>
           <span class="field-label">Surge W</span>
-          <input type="number" min="0" step="50" value="${row.surgeWatts ?? ''}" placeholder="none" data-field="surgeWatts" data-index="${index}" aria-label="Surge watts" />
+          <input type="number" min="0" step="50" value="${row.surgeWatts ?? ''}" placeholder="none" data-field="surgeWatts" data-index="${index}" aria-label="Surge watts"${path === 'dc' ? ' disabled title="DC loads are not counted toward inverter surge"' : ''} />
         </label>
         <button type="button" data-remove="${index}" class="load-remove press cursor-pointer" aria-label="Remove ${esc(row.label)}">Remove</button>
       `;
@@ -762,12 +793,25 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
       inverterEfficiency: efficiency,
     });
 
+    const dcRows = rows.filter((r) => r.powerPath === 'dc');
+    const dcHasSurge = dcRows.some((r) => (r.surgeWatts ?? 0) > 0);
+    const dayLabel = backupDays === 1 ? '1 day' : `${backupDays} days`;
+    el.constantsSummary.textContent = `${dayLabel} · ${sunHours} sun hrs · ${pct(efficiency)}`;
+
     el.statDaily.textContent = fmt(sizing.rawDailyWh, 'Wh');
     el.statDailyNote.textContent = `${rows.length} appliance${rows.length === 1 ? '' : 's'} after duty cycle`;
     el.statBattery.textContent = fmt(plan.recommendedWh, 'Wh');
-    el.statBatteryNote.textContent = `${backupDays}-day backup · ${pct(efficiency)} inverter · ${pct(reserve - 1)} reserve`;
+    el.statBatteryNote.textContent = dcRows.length === 0
+      ? `${backupDays}-day backup · ${pct(efficiency)} inverter · ${pct(reserve - 1)} reserve`
+      : dcRows.length === rows.length
+        ? `${backupDays}-day backup · ${pct(DC_CONVERSION_EFFICIENCY)} DC conversion · ${pct(reserve - 1)} reserve`
+        : `${backupDays}-day backup · AC ${pct(efficiency)} · DC ${pct(DC_CONVERSION_EFFICIENCY)} · ${pct(reserve - 1)} reserve`;
     el.statSurge.textContent = fmt(sizing.peakSurgeW, 'W');
-    el.statSurgeNote.textContent = sizing.peakSurgeW ? 'Highest single-device startup' : 'No motor start in this load';
+    el.statSurgeNote.textContent = sizing.peakSurgeW
+      ? (dcHasSurge ? 'Highest AC startup. DC loads are not included.' : 'Highest single-device startup')
+      : dcHasSurge
+        ? 'DC loads are not counted toward inverter surge'
+        : 'No motor start in this load';
     el.statSolar.textContent = fmt(plan.solarNeededW, 'W', 0);
     el.statSolarNote.textContent = `${sunHours} peak sun hours times ${pct(efficiency)} inverter yield`;
 
@@ -846,15 +890,15 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
         if (!smallest || !longest) {
           el.matches.innerHTML = '';
         } else {
-        const smallestHours = runtimeFor(asSpec(smallest), rows).averageHours;
-        const longestHours = runtimeFor(asSpec(longest), rows).averageHours;
+        const smallestHours = runtimeFor(asSpec(smallest), rows, { inverterEfficiency: efficiency }).averageHours;
+        const longestHours = runtimeFor(asSpec(longest), rows, { inverterEfficiency: efficiency }).averageHours;
         const picks = [
           pickCard('Best fit', smallest, hours(smallestHours), 'Smallest verified unit that clears every calculated limit.'),
           pickCard('Longest runtime', longest, hours(longestHours), 'Largest verified unit that still clears this load.'),
         ];
         const more = rest
           .map((s) => {
-            const h = runtimeFor(asSpec(s), rows).averageHours;
+            const h = runtimeFor(asSpec(s), rows, { inverterEfficiency: efficiency }).averageHours;
             const buy = s.amazon_url
               ? `<a href="${esc(s.amazon_url)}" rel="sponsored nofollow noopener" target="_blank" class="press mt-3 inline-flex w-full items-center justify-center rounded-[var(--radius-control)] bg-moss-700 px-3 py-2 text-xs font-semibold text-white hover:bg-moss-600">Check price</a>`
               : `<a href="/stations/${esc(s.id)}/" class="press mt-3 inline-flex w-full items-center justify-center rounded-[var(--radius-control)] border border-ink-200 px-3 py-2 text-xs font-semibold hover:border-moss-500 dark:border-ink-700">View</a>`;
@@ -999,7 +1043,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
       el.runtimeBuy.innerHTML = amazonButton(station, `Check price on ${station.brand}`);
       return;
     }
-    const r = runtimeFor(asSpec(station), rows);
+    const r = runtimeFor(asSpec(station), rows, { inverterEfficiency: Number(el.eff.value) });
     setHeroValue(hours(r.averageHours));
     el.runtimeWorst.textContent = hours(r.worstCaseHours);
     el.runtimeLoad.textContent = fmt(r.simultaneousW, 'W');
@@ -1025,7 +1069,9 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
       el.compareGrid.innerHTML = '';
       return;
     }
-    const [left, right] = compareStations(asSpec(a), asSpec(b), rows);
+    const [left, right] = compareStations(asSpec(a), asSpec(b), rows, {
+      inverterEfficiency: Number(el.eff.value),
+    });
     const card = (side: typeof left, original: StationRow) => {
       const constraint = side.runtime.bindingConstraint;
       const blocked = Boolean(constraint);
@@ -1089,6 +1135,14 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
     if (target.dataset.remove !== undefined) {
       rows.splice(Number(target.dataset.remove), 1);
       renderList();
+      return;
+    }
+    const pathBtn = target.closest<HTMLElement>('[data-path]');
+    const path = pathBtn?.dataset.path;
+    const index = Number(pathBtn?.dataset.index);
+    if ((path === 'ac' || path === 'dc') && rows[index]) {
+      rows[index].powerPath = path;
+      renderList();
     }
   });
 
@@ -1124,7 +1178,12 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
   el.copy.addEventListener('click', async () => {
     const url = new URL(window.location.href);
     const payload = new URLSearchParams();
-    payload.set('load', rows.map((r) => `${r.id}:${r.watts}:${r.hours}:${r.dutyCycle}`).join(','));
+    payload.set(
+      'load',
+      rows
+        .map((r) => `${r.id}:${r.watts}:${r.hours}:${r.dutyCycle}:${r.powerPath === 'dc' ? 'dc' : 'ac'}`)
+        .join(','),
+    );
     payload.set('days', el.backup.value);
     payload.set('sun', el.sun.value);
     if (el.runtimeStation.value) payload.set('station', el.runtimeStation.value);
@@ -1159,8 +1218,12 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
   function applyLoadParam(raw: string) {
     rows = [];
     raw.split(',').forEach((chunk) => {
-      const [id, watts, hoursVal, duty] = chunk.split(':');
+      const [id, watts, hoursVal, duty, pathRaw] = chunk.split(':');
       const meta = deviceMeta[id];
+      // A missing path stays AC. That is how scenario links and older share
+      // URLs were written. The 12V fridge default applies only when that chip
+      // is added, not when a published scenario is opened.
+      const powerPath = pathRaw === 'dc' ? 'dc' : 'ac';
       if (meta) {
         rows.push({
           id: meta.id,
@@ -1169,6 +1232,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
           hours: Number(hoursVal) || meta.default_hours,
           dutyCycle: Number(duty) || meta.duty_cycle,
           surgeWatts: meta.surge_w,
+          powerPath: meta.dc_capable ? powerPath : 'ac',
         });
       } else if (id?.startsWith('custom-')) {
         rows.push({
@@ -1178,6 +1242,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
           hours: Number(hoursVal) || 4,
           dutyCycle: Number(duty) || 1,
           surgeWatts: null,
+          powerPath: 'ac',
         });
       }
     });

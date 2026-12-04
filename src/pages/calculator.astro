@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Calculator from '../components/Calculator.astro';
+import Disclaimer from '../components/Disclaimer.astro';
 import { site } from '../data/site.ts';
 
 // FAQ schema only. Reviews and medical-device schema are prohibited by
@@ -118,6 +119,9 @@ const appSchema = {
 
   <div class="mx-auto max-w-7xl px-4 pb-10">
     <Calculator />
+    <div class="mt-8">
+      <Disclaimer medical electrical />
+    </div>
   </div>
 
   <section class="border-t border-ink-200 bg-white dark:border-ink-800 dark:bg-ink-900">

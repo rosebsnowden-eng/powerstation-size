@@ -7,6 +7,8 @@
  *     nameplate wattage continuously)
  *   - inverter efficiency is applied as a divisor, so losses increase the
  *     recommended capacity rather than being ignored
+ *   - a DC path (12V or USB-C) divides by DC_CONVERSION_EFFICIENCY instead,
+ *     and those loads are left out of the inverter surge check
  *   - surge watts are checked separately against the station's peak output
  *
  * Every number this module returns is an ESTIMATE. The UI must say so.
@@ -16,6 +18,15 @@ export const INVERTER_EFFICIENCY = 0.85;
 export const RESERVE_FACTOR = 1.2;
 export const USABLE_CAPACITY_FACTOR = 0.85;
 
+/**
+ * DC-DC conversion efficiency for a 12V or USB port.
+ * Higher than the inverter figure because this path skips the AC stage.
+ * One constant for every DC load, not a measured efficiency for a specific station.
+ */
+export const DC_CONVERSION_EFFICIENCY = 0.9;
+
+export type PowerPath = 'ac' | 'dc';
+
 export interface DeviceInput {
   id: string;
   label: string;
@@ -23,6 +34,12 @@ export interface DeviceInput {
   hours: number;
   dutyCycle: number;
   surgeWatts: number | null;
+  /**
+   * AC uses the inverter. DC uses DC_CONVERSION_EFFICIENCY and does not count
+   * toward inverter surge. Omitted means AC, which keeps older share links and
+   * published scenarios on the inverter path.
+   */
+  powerPath?: PowerPath;
 }
 
 export interface DeviceResult extends DeviceInput {
@@ -54,7 +71,7 @@ export interface SizingResult {
   rawDailyWh: number;
   /** Recommended nameplate capacity a buyer should look for. */
   recommendedWh: number;
-  /** Highest single-device surge the station must survive. */
+  /** Highest single-device AC surge. DC loads are omitted. */
   peakSurgeW: number;
   /** Continuous watts if every selected device ran at once (worst case). */
   simultaneousW: number;
@@ -82,6 +99,11 @@ export function sizeSystem(
   if (!(efficiency > 0 && efficiency <= 1)) {
     throw new RangeError(`inverterEfficiency must be in (0, 1], got ${efficiency}`);
   }
+  if (!(DC_CONVERSION_EFFICIENCY > 0 && DC_CONVERSION_EFFICIENCY <= 1)) {
+    throw new RangeError(
+      `DC_CONVERSION_EFFICIENCY must be in (0, 1], got ${DC_CONVERSION_EFFICIENCY}`,
+    );
+  }
   if (!(reserve >= 1)) {
     throw new RangeError(`reserveFactor must be >= 1, got ${reserve}`);
   }
@@ -92,8 +114,17 @@ export function sizeSystem(
   }));
 
   const rawDailyWh = perDevice.reduce((sum, d) => sum + d.dailyWh, 0);
-  const recommendedWh = (rawDailyWh / efficiency) * reserve;
-  const peakSurgeW = devices.reduce((max, d) => Math.max(max, d.surgeWatts ?? 0), 0);
+  // Each path pays its own conversion loss. AC uses the selected inverter
+  // efficiency. DC uses the single DC constant, not the inverter figure.
+  const recommendedWh =
+    perDevice.reduce((sum, d) => {
+      const pathEfficiency = d.powerPath === 'dc' ? DC_CONVERSION_EFFICIENCY : efficiency;
+      return sum + d.dailyWh / pathEfficiency;
+    }, 0) * reserve;
+  const peakSurgeW = devices.reduce(
+    (max, d) => (d.powerPath === 'dc' ? max : Math.max(max, d.surgeWatts ?? 0)),
+    0,
+  );
   const simultaneousW = devices.reduce((sum, d) => sum + d.watts, 0);
 
   return {
@@ -144,12 +175,24 @@ export interface RuntimeResult {
 export function runtimeFor(
   station: StationSpec,
   devices: DeviceInput[],
-  options: { usableCapacityFactor?: number } = {},
+  options: { usableCapacityFactor?: number; inverterEfficiency?: number } = {},
 ): RuntimeResult {
   const usableFactor = options.usableCapacityFactor ?? USABLE_CAPACITY_FACTOR;
+  const inverterEfficiency = options.inverterEfficiency ?? INVERTER_EFFICIENCY;
+  if (!(inverterEfficiency > 0 && inverterEfficiency <= 1)) {
+    throw new RangeError(`inverterEfficiency must be in (0, 1], got ${inverterEfficiency}`);
+  }
+  if (!(DC_CONVERSION_EFFICIENCY > 0 && DC_CONVERSION_EFFICIENCY <= 1)) {
+    throw new RangeError(
+      `DC_CONVERSION_EFFICIENCY must be in (0, 1], got ${DC_CONVERSION_EFFICIENCY}`,
+    );
+  }
 
   const simultaneousW = devices.reduce((sum, d) => sum + d.watts, 0);
-  const peakSurgeW = devices.reduce((max, d) => Math.max(max, d.surgeWatts ?? 0), 0);
+  const peakSurgeW = devices.reduce(
+    (max, d) => (d.powerPath === 'dc' ? max : Math.max(max, d.surgeWatts ?? 0)),
+    0,
+  );
 
   const overloaded = simultaneousW > station.output_continuous_w;
   const peakIsSurge = station.peak_is_surge !== false;
@@ -160,9 +203,17 @@ export function runtimeFor(
 
   // Duty-weighted: the same energy budget spread over a load that cycles.
   // A fridge at 150 W and 35 percent duty consumes 52.5 W on average.
-  const averageDrawW = devices.reduce((sum, d) => sum + d.watts * d.dutyCycle, 0);
+  //
+  // Usable capacity already includes a planning allowance, and AC watts are
+  // not divided by inverter efficiency a second time. A DC load is scaled by
+  // inverterEfficiency / DC_CONVERSION_EFFICIENCY so the more efficient path
+  // lasts longer, while an all-AC load keeps the previous hours.
+  const drawScale = (d: DeviceInput) =>
+    d.powerPath === 'dc' ? inverterEfficiency / DC_CONVERSION_EFFICIENCY : 1;
+  const averageDrawW = devices.reduce((sum, d) => sum + d.watts * d.dutyCycle * drawScale(d), 0);
+  const worstDrawW = devices.reduce((sum, d) => sum + d.watts * drawScale(d), 0);
   const averageHours = averageDrawW > 0 ? usableWh / averageDrawW : 0;
-  const worstCaseHours = simultaneousW > 0 ? usableWh / simultaneousW : 0;
+  const worstCaseHours = worstDrawW > 0 ? usableWh / worstDrawW : 0;
 
   // Order matters: surge blocks startup, continuous blocks operation, and
   // capacity only matters once the station can actually run the load.
@@ -201,7 +252,7 @@ export function compareStations(
   a: StationSpec,
   b: StationSpec,
   devices: DeviceInput[],
-  options: { usableCapacityFactor?: number } = {},
+  options: { usableCapacityFactor?: number; inverterEfficiency?: number } = {},
 ): [ComparedStation, ComparedStation] {
   return [
     { station: a, runtime: runtimeFor(a, devices, options) },
@@ -408,21 +459,30 @@ export function solarArrayFit(
 
 export function encodeScenario(devices: DeviceInput[]): string {
   return devices
-    .map((d) => `${d.id}:${d.watts}:${d.hours}:${d.dutyCycle}`)
+    .map((d) => {
+      const base = `${d.id}:${d.watts}:${d.hours}:${d.dutyCycle}`;
+      // AC is the historical encoding. Only DC is appended, so older links
+      // and the scenario query stay byte-for-byte the same.
+      return d.powerPath === 'dc' ? `${base}:dc` : base;
+    })
     .join(',');
 }
 
 export function decodeScenario(raw: string): DeviceInput[] | null {
   try {
     return raw.split(',').map((chunk) => {
-      const [id, watts, hours, duty] = chunk.split(':');
-      const parsed = {
+      const [id, watts, hours, duty, pathRaw] = chunk.split(':');
+      if (pathRaw !== undefined && pathRaw !== 'ac' && pathRaw !== 'dc') {
+        throw new Error('bad path');
+      }
+      const parsed: DeviceInput = {
         id,
         label: id,
         watts: Number(watts),
         hours: Number(hours),
         dutyCycle: Number(duty),
         surgeWatts: null,
+        powerPath: pathRaw === 'dc' ? 'dc' : 'ac',
       };
       if ([parsed.watts, parsed.hours, parsed.dutyCycle].some((n) => !Number.isFinite(n))) {
         throw new Error('bad number');
