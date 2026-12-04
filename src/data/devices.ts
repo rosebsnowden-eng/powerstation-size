@@ -28,6 +28,20 @@ export interface Device {
   note?: string;
   /** Groups the device in the picker UI. */
   group: 'medical' | 'cooling' | 'comms' | 'lighting' | 'entertainment' | 'kitchen' | 'tools';
+  /**
+   * When true, the calculator offers an AC/DC toggle. DC uses the DC
+   * conversion efficiency and is left out of inverter surge.
+   */
+  dcCapable?: boolean;
+  /**
+   * Path used when this device is added from the picker.
+   * Omitted means AC. Published scenario rows do not read this field, so they
+   * stay on the inverter path and existing share links keep their numbers.
+   * The portable 12V fridge is the exception: the preset is a 12V device, so
+   * adding that chip starts on DC. CPAP, phone, and laptop can use a DC or
+   * USB-C port, but they start on AC until the reader switches the row.
+   */
+  defaultPowerPath?: 'ac' | 'dc';
 }
 
 export const devices: Device[] = [
@@ -42,6 +56,7 @@ export const devices: Device[] = [
     source_url: null,
     note: 'Published ranges cluster at 30-60 W. Pressure setting and mask leak both move this.',
     group: 'medical',
+    dcCapable: true,
   },
   {
     id: 'cpap-humidifier',
@@ -54,6 +69,7 @@ export const devices: Device[] = [
     source_url: null,
     note: 'Heating adds roughly 25-50 W. On many machines the heater cycles, so real draw varies through the night.',
     group: 'medical',
+    dcCapable: true,
   },
   {
     id: 'fridge-home',
@@ -78,6 +94,8 @@ export const devices: Device[] = [
     source_url: null,
     note: 'Compressor startup can spike to several hundred watts for a fraction of a second.',
     group: 'cooling',
+    dcCapable: true,
+    defaultPowerPath: 'dc',
   },
   {
     id: 'freezer-chest',
@@ -112,6 +130,7 @@ export const devices: Device[] = [
     source_url: null,
     note: 'Roughly 10-20 Wh per full charge. Editing the hours is a rough stand-in for charges per day.',
     group: 'comms',
+    dcCapable: true,
   },
   {
     id: 'laptop',
@@ -124,6 +143,7 @@ export const devices: Device[] = [
     source_url: null,
     note: 'Charging while working draws the high end. A charged laptop running only draws 15-30 W.',
     group: 'comms',
+    dcCapable: true,
   },
   {
     id: 'led-light',

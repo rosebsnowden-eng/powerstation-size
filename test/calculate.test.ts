@@ -23,11 +23,14 @@ import {
   matchStations,
   catalogLimit,
   solarArrayFit,
+  INVERTER_EFFICIENCY,
+  DC_CONVERSION_EFFICIENCY,
   type DeviceInput,
   type LoadSummary,
   type MatchableStation,
   type StationSpec,
 } from '../src/lib/calculate.ts';
+import { devices } from '../src/data/devices.ts';
 
 const station = (over: Partial<StationSpec> = {}): StationSpec => ({
   id: 'test-unit',
@@ -342,6 +345,106 @@ test('a motor load with no verified surge rating reports surge_unverified', () =
     'surge_unverified',
     'an unverifiable pool is a different answer from an inadequate one',
   );
+});
+
+test('DC conversion uses one efficiency and is omitted from inverter surge', () => {
+  assert.equal(DC_CONVERSION_EFFICIENCY, 0.9);
+
+  const ac = device({ watts: 100, hours: 10, dutyCycle: 1, surgeWatts: 2000, powerPath: 'ac' });
+  const dc = device({ watts: 100, hours: 10, dutyCycle: 1, surgeWatts: 2000, powerPath: 'dc' });
+  const acSize = sizeSystem([ac]);
+  const dcSize = sizeSystem([dc]);
+
+  assert.equal(acSize.rawDailyWh, 1000);
+  assert.equal(dcSize.rawDailyWh, 1000);
+  assert.equal(acSize.recommendedWh, (1000 / INVERTER_EFFICIENCY) * 1.2);
+  assert.equal(dcSize.recommendedWh, (1000 / DC_CONVERSION_EFFICIENCY) * 1.2);
+  assert.ok(dcSize.recommendedWh < acSize.recommendedWh, 'DC must recommend less capacity than AC');
+  assert.equal(acSize.peakSurgeW, 2000);
+  assert.equal(dcSize.peakSurgeW, 0, 'a DC surge must not count toward inverter surge');
+  assert.equal(dcSize.simultaneousW, acSize.simultaneousW);
+});
+
+test('a mixed load splits conversion loss and keeps only the AC surge', () => {
+  const sizing = sizeSystem([
+    device({ id: 'ac-tool', watts: 100, hours: 10, dutyCycle: 1, surgeWatts: 800, powerPath: 'ac' }),
+    device({ id: 'dc-fridge', watts: 50, hours: 4, dutyCycle: 1, surgeWatts: 3000, powerPath: 'dc' }),
+  ]);
+
+  assert.equal(sizing.rawDailyWh, 1200);
+  assert.equal(sizing.recommendedWh, (1000 / INVERTER_EFFICIENCY + 200 / DC_CONVERSION_EFFICIENCY) * 1.2);
+  assert.equal(sizing.peakSurgeW, 800);
+  assert.equal(sizing.simultaneousW, 150);
+});
+
+test('DC runtime lasts longer by the efficiency ratio and AC runtime stays put', () => {
+  const ac = runtimeFor(station(), [device({ watts: 100, powerPath: 'ac' })]);
+  const omitted = runtimeFor(station(), [device({ watts: 100 })]);
+  const dc = runtimeFor(station(), [device({ watts: 100, powerPath: 'dc', surgeWatts: 9000 })]);
+
+  assert.equal(omitted.averageHours, ac.averageHours, 'omitted path must stay on the AC formula');
+  assert.equal(omitted.worstCaseHours, ac.worstCaseHours);
+  // usable 850 Wh. DC draw is scaled by inverter / DC efficiency.
+  const scale = INVERTER_EFFICIENCY / DC_CONVERSION_EFFICIENCY;
+  assert.ok(Math.abs(dc.averageHours - 850 / (100 * scale)) < 1e-9);
+  assert.ok(Math.abs(dc.worstCaseHours - 850 / (100 * scale)) < 1e-9);
+  assert.ok(dc.averageHours > ac.averageHours, 'DC must extend runtime versus AC');
+  assert.equal(dc.peakSurgeW, 0);
+  assert.equal(dc.surgeBlocked, false);
+  assert.equal(dc.bindingConstraint, null);
+});
+
+test('a DC surge does not block a station that the same surge would block on AC', () => {
+  const unit = station({ output_peak_w: 2200 });
+  const blocked = runtimeFor(unit, [device({ watts: 50, surgeWatts: 3000, powerPath: 'ac' })]);
+  const passed = runtimeFor(unit, [device({ watts: 50, surgeWatts: 3000, powerPath: 'dc' })]);
+
+  assert.equal(blocked.bindingConstraint, 'surge');
+  assert.equal(blocked.peakSurgeW, 3000);
+  assert.equal(passed.bindingConstraint, null);
+  assert.equal(passed.peakSurgeW, 0);
+});
+
+test('changing inverter efficiency changes DC runtime only', () => {
+  const acLoose = runtimeFor(station(), [device({ watts: 100 })], { inverterEfficiency: 0.8 });
+  const acTight = runtimeFor(station(), [device({ watts: 100 })], { inverterEfficiency: 0.9 });
+  assert.equal(acLoose.averageHours, acTight.averageHours);
+
+  const dcLoose = runtimeFor(station(), [device({ watts: 100, powerPath: 'dc' })], {
+    inverterEfficiency: 0.8,
+  });
+  const dcMatched = runtimeFor(station(), [device({ watts: 100, powerPath: 'dc' })], {
+    inverterEfficiency: DC_CONVERSION_EFFICIENCY,
+  });
+  assert.ok(Math.abs(dcMatched.averageHours - acTight.averageHours) < 1e-9);
+  assert.ok(dcLoose.averageHours > dcMatched.averageHours);
+});
+
+test('DC path round-trips in the scenario encoding and AC links stay unchanged', () => {
+  const encoded = encodeScenario([
+    device({ id: 'cpap-no-humidifier', watts: 45, hours: 8, dutyCycle: 1, powerPath: 'dc' }),
+    device({ id: 'fridge-home', watts: 150, hours: 8, dutyCycle: 0.35, powerPath: 'ac' }),
+  ]);
+  assert.equal(encoded, 'cpap-no-humidifier:45:8:1:dc,fridge-home:150:8:0.35');
+
+  const decoded = decodeScenario(encoded);
+  assert.ok(decoded);
+  assert.equal(decoded[0].powerPath, 'dc');
+  assert.equal(decoded[1].powerPath, 'ac');
+  assert.equal(decodeScenario('cpap-no-humidifier:45:8:1:nope'), null);
+});
+
+test('DC-capable presets default to AC except the 12V fridge', () => {
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  for (const id of ['cpap-no-humidifier', 'cpap-humidifier', 'phone-charge', 'laptop', 'fridge-portable']) {
+    assert.equal(byId.get(id)?.dcCapable, true, `${id} should offer a DC path`);
+  }
+  assert.equal(byId.get('fridge-portable')?.defaultPowerPath, 'dc');
+  assert.notEqual(byId.get('cpap-no-humidifier')?.defaultPowerPath, 'dc');
+  assert.notEqual(byId.get('cpap-humidifier')?.defaultPowerPath, 'dc');
+  assert.notEqual(byId.get('phone-charge')?.defaultPowerPath, 'dc');
+  assert.notEqual(byId.get('laptop')?.defaultPowerPath, 'dc');
+  assert.equal(byId.get('fridge-home')?.dcCapable, undefined);
 });
 
 test('an unpublished solar input limit is unknown, never a pass', () => {
