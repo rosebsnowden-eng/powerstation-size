@@ -107,6 +107,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
     })}
   />
 
+  <div class="calc-shell">
   <div class="mb-5 grid gap-2 rounded-[var(--radius-card)] bg-ink-100 p-1 dark:bg-ink-800 sm:grid-cols-2" role="tablist" aria-label="Calculator mode">
     <button type="button" id="mode-runtime" data-flow="runtime" role="tab" aria-selected="true" aria-controls="picker-panel" class="press min-h-12 cursor-pointer rounded-[10px] bg-moss-700 px-3 text-sm font-semibold text-white">
       I already have a model
@@ -212,31 +213,31 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
     <div class="calc-result space-y-4">
       <div class="instrument rounded-[var(--radius-card)] p-5">
         <div class="hero-runtime">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-moss-300" id="result-kicker">Estimated runtime</p>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-moss-700 dark:text-moss-300" id="result-kicker">Estimated runtime</p>
           <p class="hours display tabular mt-2" id="runtime-average">0 h</p>
-          <p class="mt-2 text-sm text-ink-300" id="runtime-caption">Pick a model and add a load. Hours update live.</p>
-          <p class="mt-2 text-xs text-ink-400">Calculated estimate. Not a lab runtime. Device watts are ranges.</p>
+          <p class="mt-2 text-sm text-ink-600 dark:text-ink-300" id="runtime-caption">Pick a model and add a load. Hours update live.</p>
+          <p class="mt-2 text-xs text-ink-500 dark:text-ink-400">Calculated estimate. Not a lab runtime. Device watts are ranges.</p>
           <p id="runtime-verdict" class="mt-3 text-base font-semibold leading-snug"></p>
           <div id="runtime-buy" class="mt-4"></div>
         </div>
-        <dl class="mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-5 text-center text-sm">
+        <dl class="mt-6 grid grid-cols-3 gap-3 border-t border-ink-200 pt-5 text-center text-sm dark:border-white/10">
           <div>
-            <dt class="text-ink-400">Capacity</dt>
+            <dt class="text-ink-500 dark:text-ink-400">Capacity</dt>
             <dd class="tabular mt-1 font-medium" id="runtime-capacity">0 Wh</dd>
           </div>
           <div>
-            <dt class="text-ink-400">Load</dt>
+            <dt class="text-ink-500 dark:text-ink-400">Load</dt>
             <dd class="tabular mt-1 font-medium" id="runtime-load">0 W</dd>
           </div>
           <div>
-            <dt class="text-ink-400">If all at once</dt>
+            <dt class="text-ink-500 dark:text-ink-400">If all at once</dt>
             <dd class="tabular mt-1 font-medium" id="runtime-worst">0 h</dd>
           </div>
         </dl>
         <div id="runtime-notice" class="mt-4"></div>
         <p id="size-verdict" class="mt-5 text-sm font-semibold leading-snug">Add appliances to see which limit binds.</p>
         <details class="result-more mt-5">
-          <summary class="cursor-pointer text-sm font-semibold text-ink-100">
+          <summary class="cursor-pointer text-sm font-semibold text-ink-900 dark:text-ink-100">
             <span>Meters, mix, and checks</span>
             <span class="acc-badge" aria-hidden="true">
               <span class="acc-text">Show</span>
@@ -268,14 +269,14 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
           </div>
           <div class="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-moss-300">Energy mix</p>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-moss-700 dark:text-moss-300">Energy mix</p>
               <div class="mt-3 flex items-center gap-4">
                 <svg id="donut" viewBox="0 0 120 120" width="108" height="108" aria-hidden="true"></svg>
-                <div id="donut-legend" class="donut-legend text-xs text-ink-200"></div>
+                <div id="donut-legend" class="donut-legend text-xs text-ink-600 dark:text-ink-200"></div>
               </div>
             </div>
             <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-moss-300">Checks</p>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-moss-700 dark:text-moss-300">Checks</p>
               <div id="status-list" class="status-list mt-3"></div>
             </div>
           </div>
@@ -386,6 +387,7 @@ const amazonUrlFor = (s: (typeof catalog)[number]) => {
         </a>
       </p>
     </div>
+  </div>
   </div>
 </section>
 

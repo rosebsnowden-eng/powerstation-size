@@ -132,7 +132,10 @@ Use the Pages custom-domain screen to inspect validation and certificate status.
 custom domain and the unique deployment URL after each production upload.
 
 Email obfuscation (Scrape Shield) should stay **off**, same as aigiftradar, so
-`hello@powerstationsize.com` is readable in the page source.
+`hello@powerstationsize.com` is readable in the page source. `robots.txt`
+disallows `/cdn-cgi/` so Google does not index Cloudflare's email-protection
+stub if Scrape Shield is ever turned back on. Tracking `?ref=` is stripped with
+a 301 in `functions/_middleware.js`.
 
 Outbound "send as hello@" is not configured. Cloudflare Email Routing only receives. Do not add
 Resend or a paid mailbox until Gate F (first affiliate approval) allows it.
