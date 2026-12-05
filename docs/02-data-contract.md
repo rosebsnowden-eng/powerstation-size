@@ -32,6 +32,14 @@ Rendered when present, hidden when null. Null means "not published on the source
 `usb_a_ports`, `usb_c_ports`, `dc_ports`, `price_usd_list`, `price_updated`, `release_year`,
 `best_for`, `affiliate_links`, `availability`, `notes`, `series`.
 
+`idle_w` is AC self-consumption or standby watts, and only when a manufacturer document states
+the number. It is omitted when no such document was read. It is not an estimate, and a missing
+value is not zero. The figure often lives in a manual rather than on the product page in
+`source_url`, so a present `idle_w` also requires `idle_source_url`, `idle_verified_at`, and
+`idle_source_quote`. `runtimeFor` adds it on the AC path only when a caller passes `idleW`.
+The calculator, refrigerator pages, and comparison pages do not pass it, because most models
+publish no figure and treating that gap as zero would make those models look longer-lasting.
+
 `peak_is_surge` is required and boolean. `true` means `output_peak_w` is an inverter surge and
 may be compared with a motor start. `false` means the figure is a resistive boost (X-Boost,
 Power Lifting, SurgePad, or similar). The calculator must not clear a motor against a false value.
@@ -85,14 +93,16 @@ The device power library. Each entry is a consumer appliance with a typical draw
 
 ### Rules
 
-1. **CPAP with and without a heated humidifier are two separate entries.** They must never be
-   collapsed into one default. The difference is large enough to change a purchase decision, and
-   merging them produces an answer that is wrong in the direction that matters most.
+1. **CPAP configurations stay separate.** Dry, humidifier, and humidifier plus heated tube are
+   different ResMed lab rows. They must never be collapsed into one default. The gap is large
+   enough to change a purchase decision.
 2. **Devices with a compressor carry a `surge_w`.** A fridge or freezer without a recorded surge
    cannot be checked against a station's peak output, which defeats a core feature.
-3. **Every entry is currently `source_type: "estimated"`.** These are published engineering ranges,
-   not measurements. When a manufacturer figure is added, set `source_type` to `official` and record
-   the URL. The calculator shows `source_type` and the device note on each load row.
+3. **`source_type` says where the watts came from.** `estimated` is an engineering range, not a
+   measurement. A manufacturer figure is `official` and keeps the URL. The calculator shows
+   `source_type` and the device note on each load row. ResMed AirSense rows, Starlink Mini and
+   Standard 4 / 4 X, and the Liberty ELV250 nameplate are `official`. The Starlink watt is the
+   midpoint of a published range, and the note says so.
 
 ## `src/lib/calculate.ts`
 

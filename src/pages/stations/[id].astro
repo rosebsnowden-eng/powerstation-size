@@ -22,6 +22,12 @@ export function getStaticPaths() {
 }
 
 const { station } = Astro.props;
+const idleRecord = station as typeof station & {
+  idle_w?: number | null;
+  idle_source_url?: string | null;
+  idle_verified_at?: string | null;
+  idle_source_quote?: string | null;
+};
 const money = (n: number | null) => (n ? `$${n.toLocaleString('en-US')}` : null);
 
 const specs: Array<{ label: string; value: string | null }> = [
@@ -42,6 +48,10 @@ const specs: Array<{ label: string; value: string | null }> = [
   { label: 'Warranty', value: station.warranty_years ? `${station.warranty_years} years` : null },
   { label: 'AC outlets', value: station.ac_ports ? String(station.ac_ports) : null },
   { label: 'List price', value: station.price_usd_list ? money(station.price_usd_list) : null },
+  {
+    label: 'Published self-consumption',
+    value: typeof idleRecord.idle_w === 'number' ? `${idleRecord.idle_w} W` : null,
+  },
   { label: 'Released', value: station.release_year ? String(station.release_year) : null },
 ];
 
@@ -193,6 +203,17 @@ const breadcrumbSchema = {
       ) : null
     }
     {station.notes ? <p class="mt-2 text-xs text-ink-500 dark:text-ink-400">{station.notes}</p> : null}
+    {
+      typeof idleRecord.idle_w === 'number' && idleRecord.idle_source_url ? (
+        <p class="mt-2 max-w-[68ch] text-xs text-ink-500 dark:text-ink-400">
+          Published self-consumption {idleRecord.idle_w} W. {idleRecord.idle_source_quote} Read{' '}
+          {idleRecord.idle_verified_at}.{' '}
+          <a href={idleRecord.idle_source_url} class="underline">Manufacturer source</a>.
+          The fridge hours on this page do not add that figure. See{' '}
+          <a href="/guides/power-station-idle-power-draw/" class="underline">idle draw</a>.
+        </p>
+      ) : null
+    }
 
     {
       tags.length > 0 && (

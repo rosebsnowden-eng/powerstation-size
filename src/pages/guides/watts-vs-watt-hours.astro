@@ -161,18 +161,10 @@ const faqSchema = {
         <a href="/calculator/" class="text-moss-700 underline dark:text-moss-300">calculator</a>
         names which of those three fails first.
       </p>
-      <figure class="mt-6">
-        <img
-          src="/images/guides/watts-vs-watt-hours/infographic.webp"
-          alt="Three loads: CPAP is a watt-hour problem, a home fridge needs surge and watt-hours, a saw is gated by surge"
-          width="1024"
-          height="1024"
-          class="w-full h-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800"
-        />
-        <figcaption class="mt-2 text-xs text-ink-500">
-          CPAP shops about 542 Wh. Fridge about 826 Wh plus a 1,200 W start. Saw about 572 Wh with a 2,400 W start.
-        </figcaption>
-      </figure>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-500">
+        Dry AirSense night shops about {n(dryA.plan.recommendedWh)} Wh. Fridge about {n(fridgeA.plan.recommendedWh)} Wh
+        plus a {n(fridgeA.sizing.peakSurgeW)} W start. Saw about {n(toolA.plan.recommendedWh)} Wh with a {n(toolA.sizing.peakSurgeW)} W start.
+      </p>
       <div class="mt-6 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
         <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
           <caption class="sr-only">Worked loads showing watts versus watt-hours</caption>

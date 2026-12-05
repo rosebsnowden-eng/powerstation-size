@@ -124,7 +124,11 @@
       "availability": "out_of_stock",
       "peak_is_surge": false,
       "notes": "List price is 499 USD with a 449 USD sale price shown at the time of checking. The page carried an out-of-stock notice with a restock estimate, so availability should be rechecked before publishing. The page states two different weights (35.3 lb in a comparison table, 37 lb in body text); the comparison table figure is used here and the discrepancy is unresolved. The 2700W figure is Power Lifting Mode for resistive loads, so peak_is_surge is false.",
-      "source_quote": "\"Power Lifting Mode allows AC180 to run high-power heating devices up to 2,700W.\""
+      "source_quote": "\"Power Lifting Mode allows AC180 to run high-power heating devices up to 2,700W.\"",
+      "idle_w": 15,
+      "idle_source_url": "https://s4.bluettipower.com/bluetti_lgf/support/2025/08/18511b5c-56c0-496e-98a8-6b779dd06344.pdf",
+      "idle_verified_at": "2026-12-05",
+      "idle_source_quote": "The self-consumption of AC180 is about 15W."
     },
     {
       "id": "bluetti-ac70",
@@ -296,7 +300,11 @@
       "battery_chemistry": "LiFePO4",
       "source_url": "https://www.jackery.com/products/jackery-explorer-1000-v2",
       "notes": "Spec table: 30.4Ah/35.2V DC (1070Wh), 1500W rated and 3000W surge peak, LiFePO4, 4000 cycles to 70%+ capacity. Solar figure is the DC input maximum stated beside the spec, 400W.",
-      "source_quote": "Spec: \"3000W surge\""
+      "source_quote": "Spec: \"3000W surge\"",
+      "idle_w": 18,
+      "idle_source_url": "https://faq.jackery.com/hc/en-us/articles/52303615153051-Explorer-1000-V2-Basic-Information",
+      "idle_verified_at": "2026-12-05",
+      "idle_source_quote": "Standby Power Consumption: 18W."
     },
     {
       "series": "Explorer",
@@ -562,7 +570,11 @@
       "battery_chemistry": "LiFePO4",
       "source_url": "https://www.bluettipower.com/products/elite-100-v2-portable-power-station",
       "notes": "Page states 1,024Wh and 1,800W. A spec row is labelled Surge Power 3,600W, separate from any lifting mode. Another comparison cell prints 1,800W (Surge 2,700W); the labelled Surge Power row is the one recorded, and the 2,700W cell is not used. LiFePO4, 4,000+ cycles to 80%. Solar input row reads 1,000W.",
-      "source_quote": "Labelled \"Surge Power 3,600W\""
+      "source_quote": "Labelled \"Surge Power 3,600W\"",
+      "idle_w": 10,
+      "idle_source_url": "https://s4.bluettipower.com/bluetti/purchasePageBiz/2026/05/Elite%C2%A0100%C2%A0V2%C2%A0User%20Manual%20US%20EN-FR-1778731949298-2371.pdf",
+      "idle_verified_at": "2026-12-05",
+      "idle_source_quote": "The Elite 100 V2 self-consumption is about 10W."
     },
     {
       "series": "SOLIX",

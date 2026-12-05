@@ -68,9 +68,9 @@ export const scenarios: Scenario[] = [
     id: 'cpap-overnight',
     title: 'CPAP overnight, humidifier off',
     question: 'What size battery runs a CPAP for one night without a humidifier?',
-    lede: 'A CPAP running dry draws far less than most people assume. The number that decides the purchase is a full night of hours, not a peak wattage, and the humidifier setting changes it more than any other choice.',
+    lede: 'This scenario uses ResMed\'s lab figure for an AirSense 10 or AirSense 11 with the humidifier off: 7 watt-hours per hour. Other machines and settings differ. The humidifier and heated tube are separate rows because the gap changes the battery.',
     rows: [
-      { id: 'cpap-no-humidifier', hours: 8, why: 'Eight hours is the usual night. Your pressure setting moves this.' },
+      { id: 'cpap-no-humidifier', hours: 8, why: 'Eight hours is an example night, not a prescription. 7 W is ResMed\'s lab figure for AirSense 10 and 11 without a humidifier.' },
       { id: 'phone-charge', hours: 2, why: 'One phone charge, for scale next to the machine.' },
     ],
     backupDays: 1,
@@ -81,7 +81,7 @@ export const scenarios: Scenario[] = [
     faq: [
       {
         q: 'How many watt hours does a CPAP use in a night?',
-        a: 'A machine running without a heated humidifier sits in the 30 to 60 watt range, so eight hours lands near 360 watt hours before conversion losses. Heated humidifiers and heated tubes roughly double that.',
+        a: 'ResMed\'s lab table lists 7 watt-hours per hour for an AirSense 10 or AirSense 11 without a humidifier, so eight hours is 56 watt-hours before conversion losses. A humidifier and a heated tube are higher, and they are separate rows. Other makers differ. ResMed says to measure with a power meter when conditions change.',
       },
       {
         q: 'Does a CPAP need a surge rating?',
@@ -93,9 +93,9 @@ export const scenarios: Scenario[] = [
     id: 'cpap-night-humidifier',
     title: 'CPAP overnight, humidifier and heated tube on',
     question: 'How much more battery does a CPAP need with the humidifier on?',
-    lede: 'The heated humidifier is the largest variable in CPAP backup sizing. Treating it as the same load as a dry machine understates the battery by enough to matter, which is why the device library keeps them as two separate entries.',
+    lede: 'ResMed\'s AirSense 11 lab table lists 55 watt-hours per hour with HumidAir 11 and ClimateLineAir 11, against 7 with the humidifier off and 19 with the humidifier only. Those stay separate rows. This is not a reason to change a prescribed setting.',
     rows: [
-      { id: 'cpap-humidifier', hours: 8, why: 'Heating adds roughly 25 to 50 W, and the heater cycles through the night.' },
+      { id: 'cpap-humidifier', hours: 8, why: 'ResMed lab figure for AirSense 11 with HumidAir 11 and ClimateLineAir 11. AirSense 10 with humidifier and heated tube is 34 Wh per hour in the same table.' },
       { id: 'phone-charge', hours: 2, why: 'One phone charge, for scale next to the machine.' },
     ],
     backupDays: 1,
@@ -106,7 +106,7 @@ export const scenarios: Scenario[] = [
     faq: [
       {
         q: 'Why is the humidifier treated as a separate device?',
-        a: 'Because collapsing the two into one default produces an answer that is wrong in the direction that matters most. A dry machine and a heated one differ by roughly half the recommended capacity.',
+        a: 'Because collapsing the rows produces an answer that is wrong in the direction that matters most. ResMed lists 7, 19, and 55 watt-hours per hour for the AirSense 11 dry, with HumidAir 11, and with HumidAir 11 plus ClimateLineAir 11. This scenario uses the 55 Wh per hour row for the whole machine, not an extra accessory.',
       },
       {
         q: 'Is a power station a medical device?',

@@ -3,6 +3,11 @@ import Base from '../layouts/Base.astro';
 import Calculator from '../components/Calculator.astro';
 import Disclaimer from '../components/Disclaimer.astro';
 import { site } from '../data/site.ts';
+import { devices } from '../data/devices.ts';
+
+const cpapDry = devices.find((d) => d.id === 'cpap-no-humidifier');
+const cpapWet = devices.find((d) => d.id === 'cpap-humidifier');
+if (!cpapDry || !cpapWet) throw new Error('CPAP presets missing');
 
 // FAQ schema only. Reviews and medical-device schema are prohibited by
 // docs/04-compliance.md gate B.
@@ -21,13 +26,13 @@ const stages = [
   },
   {
     title: 'You need a CPAP overnight',
-    body: 'Humidifier off and humidifier on are separate devices. Combining them into one default is wrong by enough watt-hours to change the size you buy. This is an estimate, not medical advice.',
+    body: 'Humidifier off, humidifier on, and humidifier plus heated tube are separate ResMed lab rows. Combining them into one default is wrong by enough watt-hours to change the size you buy. This is an estimate, not medical advice.',
   },
 ];
 
 const worked = [
-  ['CPAP, humidifier off, 8 h', '45 W', '100%', '360 Wh', 'Not modelled'],
-  ['CPAP, humidifier on, 8 h', '80 W', '100%', '640 Wh', 'Not modelled'],
+  ['AirSense 10 or 11, humidifier off, 8 h', `${cpapDry.typical_w} W`, '100%', `${cpapDry.typical_w * 8} Wh`, 'Not modelled'],
+  ['AirSense 11, humidifier and heated tube, 8 h', `${cpapWet.typical_w} W`, '100%', `${cpapWet.typical_w * 8} Wh`, 'Not modelled'],
   ['Full-size fridge, 8 h', '150 W', '35%', '420 Wh', '1,200 W'],
   ['Fridge plus router, lights, phone', '183 W at once', 'mixed', '585 Wh', '1,200 W'],
 ];
@@ -43,7 +48,7 @@ const faq = [
   },
   {
     q: 'Does a CPAP with a humidifier use more power?',
-    a: 'Yes. A heated humidifier and heated tube can roughly double the draw compared with a machine running dry, so they should be estimated separately.',
+    a: 'On ResMed\'s AirSense 11 lab table, yes, and by more than a small step: 7 watt-hours per hour dry, 19 with the humidifier, and 55 with the humidifier and heated tube. Estimate the configuration you actually use. Do not change a prescribed setting to shrink the battery. Other makers differ. This is not medical advice.',
   },
   {
     q: 'How long will a power station last?',

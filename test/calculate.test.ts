@@ -436,7 +436,17 @@ test('DC path round-trips in the scenario encoding and AC links stay unchanged',
 
 test('DC-capable presets default to AC except the 12V fridge', () => {
   const byId = new Map(devices.map((d) => [d.id, d]));
-  for (const id of ['cpap-no-humidifier', 'cpap-humidifier', 'phone-charge', 'laptop', 'fridge-portable']) {
+  for (const id of [
+    'cpap-no-humidifier',
+    'cpap-humidifier',
+    'airsense-11-humidifier',
+    'airsense-10-humidifier',
+    'airsense-10-heated-tube',
+    'starlink-mini',
+    'phone-charge',
+    'laptop',
+    'fridge-portable',
+  ]) {
     assert.equal(byId.get(id)?.dcCapable, true, `${id} should offer a DC path`);
   }
   assert.equal(byId.get('fridge-portable')?.defaultPowerPath, 'dc');
@@ -445,6 +455,62 @@ test('DC-capable presets default to AC except the 12V fridge', () => {
   assert.notEqual(byId.get('phone-charge')?.defaultPowerPath, 'dc');
   assert.notEqual(byId.get('laptop')?.defaultPowerPath, 'dc');
   assert.equal(byId.get('fridge-home')?.dcCapable, undefined);
+  assert.notEqual(byId.get('starlink-mini')?.defaultPowerPath, 'dc');
+  assert.equal(byId.get('starlink-standard')?.dcCapable, undefined);
+});
+
+test('published idle watts shorten AC runtime and are skipped on a DC-only load', () => {
+  const fridge = device({ watts: 150, hours: 8, dutyCycle: 0.35 });
+  const jackery = station({ capacity_wh: 1070, output_continuous_w: 1500, output_peak_w: 3000 });
+  const without = runtimeFor(jackery, [fridge]);
+  const withIdle = runtimeFor(jackery, [fridge], { idleW: 18 });
+  // 1,070 Wh * 0.85 / 52.5 W, then the same tank over 52.5 + 18.
+  assert.ok(Math.abs(without.averageHours - (1070 * 0.85) / 52.5) < 1e-9);
+  assert.ok(Math.abs(withIdle.averageHours - (1070 * 0.85) / (52.5 + 18)) < 1e-9);
+  assert.ok(withIdle.averageHours < without.averageHours);
+
+  const ac180 = station({ capacity_wh: 1152 });
+  const elite = station({ capacity_wh: 1024 });
+  assert.ok(Math.abs(runtimeFor(ac180, [fridge], { idleW: 15 }).averageHours - (1152 * 0.85) / (52.5 + 15)) < 1e-9);
+  assert.ok(Math.abs(runtimeFor(elite, [fridge], { idleW: 10 }).averageHours - (1024 * 0.85) / (52.5 + 10)) < 1e-9);
+
+  const dcOnly = device({ watts: 30, hours: 12, dutyCycle: 1, powerPath: 'dc' });
+  const dcBase = runtimeFor(jackery, [dcOnly]);
+  const dcIdle = runtimeFor(jackery, [dcOnly], { idleW: 18 });
+  assert.equal(dcIdle.averageHours, dcBase.averageHours);
+
+  const mixed = runtimeFor(jackery, [fridge, dcOnly], { idleW: 18 });
+  const mixedDraw = 52.5 + 30 * (0.85 / 0.9) + 18;
+  assert.ok(Math.abs(mixed.averageHours - (1070 * 0.85) / mixedDraw) < 1e-9);
+
+  assert.throws(() => runtimeFor(jackery, [fridge], { idleW: -1 }), RangeError);
+});
+
+test('ResMed and Starlink presets keep the sourced wattages', () => {
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  assert.equal(byId.get('cpap-no-humidifier')?.typical_w, 7);
+  assert.equal(byId.get('airsense-11-humidifier')?.typical_w, 19);
+  assert.equal(byId.get('cpap-humidifier')?.typical_w, 55);
+  assert.equal(byId.get('airsense-10-humidifier')?.typical_w, 22);
+  assert.equal(byId.get('airsense-10-heated-tube')?.typical_w, 34);
+  for (const id of [
+    'cpap-no-humidifier',
+    'airsense-11-humidifier',
+    'cpap-humidifier',
+    'airsense-10-humidifier',
+    'airsense-10-heated-tube',
+  ]) {
+    assert.equal(byId.get(id)?.source_type, 'official');
+    assert.match(byId.get(id)?.source_url ?? '', /^https:\/\/www\.resmed-healthcare\.de\//);
+  }
+  assert.equal(byId.get('starlink-mini')?.typical_w, 30);
+  assert.equal(byId.get('starlink-standard')?.typical_w, 85);
+  assert.equal(byId.get('starlink-mini')?.source_type, 'official');
+  assert.equal(byId.get('starlink-standard')?.source_type, 'official');
+  assert.match(byId.get('starlink-mini')?.source_url ?? '', /^https:\/\/starlink\.com\//);
+  assert.equal(byId.get('liberty-elv250')?.typical_w, 598);
+  assert.equal(byId.get('liberty-elv250')?.surge_w, 920);
+  assert.equal(byId.get('liberty-elv250')?.source_type, 'official');
 });
 
 test('an unpublished solar input limit is unknown, never a pass', () => {

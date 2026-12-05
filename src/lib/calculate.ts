@@ -175,10 +175,14 @@ export interface RuntimeResult {
 export function runtimeFor(
   station: StationSpec,
   devices: DeviceInput[],
-  options: { usableCapacityFactor?: number; inverterEfficiency?: number } = {},
+  options: { usableCapacityFactor?: number; inverterEfficiency?: number; idleW?: number } = {},
 ): RuntimeResult {
   const usableFactor = options.usableCapacityFactor ?? USABLE_CAPACITY_FACTOR;
   const inverterEfficiency = options.inverterEfficiency ?? INVERTER_EFFICIENCY;
+  const idleW = options.idleW ?? 0;
+  if (!Number.isFinite(idleW) || idleW < 0) {
+    throw new RangeError(`idleW must be a finite number >= 0, got ${idleW}`);
+  }
   if (!(inverterEfficiency > 0 && inverterEfficiency <= 1)) {
     throw new RangeError(`inverterEfficiency must be in (0, 1], got ${inverterEfficiency}`);
   }
@@ -208,10 +212,19 @@ export function runtimeFor(
   // not divided by inverter efficiency a second time. A DC load is scaled by
   // inverterEfficiency / DC_CONVERSION_EFFICIENCY so the more efficient path
   // lasts longer, while an all-AC load keeps the previous hours.
+  //
+  // idleW is optional and is not read from the station record. Callers pass a
+  // published self-consumption figure only when a manufacturer states one.
+  // It is added once, on the AC path, because it is inverter draw with the
+  // outlets on. A DC-only load does not pay it. Omitting it leaves every
+  // existing AC hour unchanged.
   const drawScale = (d: DeviceInput) =>
     d.powerPath === 'dc' ? inverterEfficiency / DC_CONVERSION_EFFICIENCY : 1;
-  const averageDrawW = devices.reduce((sum, d) => sum + d.watts * d.dutyCycle * drawScale(d), 0);
-  const worstDrawW = devices.reduce((sum, d) => sum + d.watts * drawScale(d), 0);
+  const hasAcLoad = devices.some((d) => d.powerPath !== 'dc');
+  const acIdleW = hasAcLoad ? idleW : 0;
+  const averageDrawW =
+    devices.reduce((sum, d) => sum + d.watts * d.dutyCycle * drawScale(d), 0) + acIdleW;
+  const worstDrawW = devices.reduce((sum, d) => sum + d.watts * drawScale(d), 0) + acIdleW;
   const averageHours = averageDrawW > 0 ? usableWh / averageDrawW : 0;
   const worstCaseHours = worstDrawW > 0 ? usableWh / worstDrawW : 0;
 
@@ -252,7 +265,7 @@ export function compareStations(
   a: StationSpec,
   b: StationSpec,
   devices: DeviceInput[],
-  options: { usableCapacityFactor?: number; inverterEfficiency?: number } = {},
+  options: { usableCapacityFactor?: number; inverterEfficiency?: number; idleW?: number } = {},
 ): [ComparedStation, ComparedStation] {
   return [
     { station: a, runtime: runtimeFor(a, devices, options) },

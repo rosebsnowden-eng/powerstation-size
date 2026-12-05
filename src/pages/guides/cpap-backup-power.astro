@@ -25,6 +25,9 @@ const dryAnalysis = analyzeScenario(dry, catalog);
 const wetAnalysis = analyzeScenario(wet, catalog);
 const n = (value: number) => Math.round(value).toLocaleString('en-US');
 const hours = (h: number) => (h >= 10 ? `${h.toFixed(1)} h` : `${h.toFixed(1)} h`);
+const dryW = dryAnalysis.rows.find((row) => row.id === 'cpap-no-humidifier')?.watts ?? 0;
+const wetW = wetAnalysis.rows.find((row) => row.id === 'cpap-humidifier')?.watts ?? 0;
+const phoneW = dryAnalysis.rows.find((row) => row.id === 'phone-charge')?.watts ?? 0;
 
 const fullById = new Map(catalog.map((s) => [s.id, s]));
 const wetEligible = wetAnalysis.match.eligible
@@ -55,7 +58,7 @@ if (picks.length !== 3) {
 }
 
 const why = [
-  'Covers the estimated humidifier-on night with spare capacity, LiFePO4, and a current Amazon listing.',
+  'Covers the AirSense 11 heated-tube lab figure for one example night, with spare capacity, LiFePO4, and a current Amazon listing.',
   'Same estimated night, listed in stock in the catalog, with a verified 1,056 Wh pack.',
   'A lighter ~1 kWh class option for travel. Confirm weight on the manufacturer page before you buy.',
 ] as const;
@@ -75,7 +78,7 @@ const articleSchema = {
 
 <Base
   title="Battery backup for a CPAP"
-  description="How to estimate CPAP backup power with the humidifier off or on, and three verified portable power stations that cover the heated-humidifier night on paper. Not medical advice."
+  description="How to estimate CPAP backup power from ResMed AirSense lab figures, humidifier off or with a heated tube, and three verified portable power stations. Not medical advice."
   canonicalPath="/guides/cpap-backup-power/"
 >
   <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
@@ -103,23 +106,28 @@ const articleSchema = {
           <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-ink-500">Humidifier off</dt>
           <dd class="tabular mt-1 text-2xl font-semibold">{n(dryAnalysis.plan.recommendedWh)} Wh</dd>
           <p class="mt-1 text-xs text-ink-500">
-            About 45 W for 8 hours, plus a phone charge, after inverter loss and reserve.
+            ResMed AirSense 10 or 11 lab figure, {dryW} W for 8 hours, plus a {phoneW} W phone charge,
+            after inverter loss and reserve.
           </p>
         </div>
         <div>
-          <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-ink-500">Humidifier on</dt>
+          <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-ink-500">Humidifier and heated tube</dt>
           <dd class="tabular mt-1 text-2xl font-semibold">{n(wetAnalysis.plan.recommendedWh)} Wh</dd>
           <p class="mt-1 text-xs text-ink-500">
-            About 80 W for 8 hours, plus a phone charge. This is the number that usually decides the
-            purchase.
+            ResMed AirSense 11 with HumidAir 11 and ClimateLineAir 11, {wetW} W for 8 hours, plus the
+            same phone charge. Size for the configuration you use.
           </p>
         </div>
       </dl>
       <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
         Heating is the largest variable. The
         <a class="text-moss-700 underline dark:text-moss-300" href="/calculator/">calculator</a>
-        keeps those as two separate devices. Only change humidifier settings if your equipment
-        provider or clinician says that is appropriate.
+        keeps those as separate devices, along with humidifier-only rows.
+        <a class="text-moss-700 underline dark:text-moss-300" href="/guides/resmed-airsense-power-use-watt-hours/">
+          ResMed's full table
+        </a>
+        is 7, 19, and 55 watt-hours per hour for the AirSense 11, and 7, 22, and 34 for the AirSense 10.
+        Only change humidifier settings if your equipment provider or clinician says that is appropriate.
       </p>
     </section>
 
@@ -127,7 +135,7 @@ const articleSchema = {
       <h2 class="text-xl font-semibold tracking-tight">Three stations that cover the heated-humidifier estimate</h2>
       <p class="mt-3 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
         Ranked for this estimated load, not as a medical recommendation. Each one has enough
-        nameplate watt-hours and continuous watts for the humidifier-on night after losses. Hours
+        nameplate watt-hours and continuous watts for the AirSense 11 heated-tube night after losses. Hours
         are planning estimates. Affiliate links may earn a commission.
       </p>
 
@@ -165,7 +173,7 @@ const articleSchema = {
                       <dd class="tabular font-semibold">{hours(pick.dryHours)}</dd>
                     </div>
                     <div>
-                      <dt class="text-xs text-ink-500">Heated night (est.)</dt>
+                      <dt class="text-xs text-ink-500">Heated tube (est.)</dt>
                       <dd class="tabular font-semibold">{hours(pick.wetHours)}</dd>
                     </div>
                   </dl>
@@ -205,7 +213,7 @@ const articleSchema = {
               <th scope="col" class="px-4 py-3 font-semibold">Station</th>
               <th scope="col" class="px-4 py-3 font-semibold">Wh</th>
               <th scope="col" class="px-4 py-3 font-semibold">Dry night</th>
-              <th scope="col" class="px-4 py-3 font-semibold">Heated night</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Heated tube</th>
               <th scope="col" class="px-4 py-3 font-semibold">Weight</th>
             </tr>
           </thead>
@@ -239,10 +247,11 @@ const articleSchema = {
 
     <h2 class="mt-12 text-xl font-semibold tracking-tight">Heating changes the energy estimate</h2>
     <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
-      Most CPAP machines draw somewhere around 30 to 60 W at typical pressure settings with the
-      humidifier off. Turning on a heated humidifier, and especially a heated tube, can roughly
-      double that figure. Two people with the same machine can need meaningfully different capacity
-      depending on that setting.
+      The wattages on this page are ResMed's lab table for AirSense 10 and AirSense 11, read
+      2026-12-05, not a range for every CPAP. AirSense 11 is {dryW} watt-hours per hour dry, 19 with
+      HumidAir 11, and {wetW} with HumidAir 11 and ClimateLineAir 11. AirSense 10 is 7, 22, and 34
+      in the same table. Other makers and other settings differ. ResMed says lab conditions change
+      the result and to measure with a power meter.
     </p>
     <ul class="mt-4 space-y-3 text-sm text-ink-600 dark:text-ink-300">
       <li class="max-w-[68ch]">
@@ -250,8 +259,9 @@ const articleSchema = {
         inverter loss and reserve.
       </li>
       <li class="max-w-[68ch]">
-        Heated night: about {n(wetAnalysis.plan.recommendedWh)} Wh. Buy against this number unless
-        your provider says you should run dry.
+        Heated-tube night (AirSense 11 lab figure): about {n(wetAnalysis.plan.recommendedWh)} Wh.
+        Size for the configuration you use. Do not turn the humidifier or heated tube off to fit a
+        smaller battery unless your clinician says that change is appropriate.
       </li>
       <li class="max-w-[68ch]">Cold rooms reduce usable battery capacity. Keep a reserve.</li>
     </ul>
