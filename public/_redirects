@@ -7,9 +7,12 @@
 /sitemap.xml/ /sitemap.xml 301
 
 # Guide art was PNG. Same pictures, now WebP. Keep the old URLs from 404ing.
+# Two infographics with outdated CPAP figures were retired (PR 4); send them to their guide.
 /images/guides/watts-vs-watt-hours/cover.png /images/guides/watts-vs-watt-hours/cover.webp 301
-/images/guides/watts-vs-watt-hours/infographic.png /images/guides/watts-vs-watt-hours/infographic.webp 301
+/images/guides/watts-vs-watt-hours/infographic.png /guides/watts-vs-watt-hours/ 301
+/images/guides/watts-vs-watt-hours/infographic.webp /guides/watts-vs-watt-hours/ 301
 /images/guides/how-long-will-a-1000wh-power-station-last/cover.png /images/guides/how-long-will-a-1000wh-power-station-last/cover.webp 301
-/images/guides/how-long-will-a-1000wh-power-station-last/infographic.png /images/guides/how-long-will-a-1000wh-power-station-last/infographic.webp 301
+/images/guides/how-long-will-a-1000wh-power-station-last/infographic.png /guides/how-long-will-a-1000wh-power-station-last/ 301
+/images/guides/how-long-will-a-1000wh-power-station-last/infographic.webp /guides/how-long-will-a-1000wh-power-station-last/ 301
 /images/guides/can-a-portable-power-station-run-a-refrigerator/cover.png /images/guides/can-a-portable-power-station-run-a-refrigerator/cover.webp 301
 /images/guides/can-a-portable-power-station-run-a-refrigerator/infographic.png /images/guides/can-a-portable-power-station-run-a-refrigerator/infographic.webp 301
