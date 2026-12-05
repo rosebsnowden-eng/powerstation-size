@@ -1,7 +1,7 @@
 /**
  * Single source of site identity.
  * Domain registered 2026-10-07: powerstationsize.com (Hostinger, expires 2027-10-07).
- * Compliance rule (docs/04-compliance.md): the domain must NOT contain any
+ * Compliance rule (AGENTS.md): the domain must NOT contain any
  * brand name (ecoflow / bluetti / jackery / anker / solix / resmed).
  */
 import db from './power-stations.json';
