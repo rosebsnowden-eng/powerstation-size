@@ -142,3 +142,25 @@ test('every station record produces a fridge verdict without throwing', () => {
     );
   }
 });
+
+test('idle_w is present only where a manufacturer figure is stored, and brand links stay off', () => {
+  assert.equal(db.meta.affiliate_approved, false);
+  const published: Record<string, number> = {
+    'bluetti-ac180': 15,
+    'bluetti-elite-100-v2': 10,
+    'jackery-explorer-1000-v2': 18,
+  };
+  for (const station of db.stations) {
+    const expected = published[station.id];
+    if (expected == null) {
+      assert.equal(station.idle_w ?? null, null, `${station.id} must not carry a guessed idle figure`);
+      assert.equal(station.idle_source_url ?? null, null);
+      continue;
+    }
+    assert.equal(station.idle_w, expected);
+    assert.match(station.idle_source_url, /^https:\/\//);
+    assert.match(station.idle_verified_at, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(station.idle_source_quote.length > 0);
+    assert.equal(station.affiliate_links?.brand_program ?? null, null);
+  }
+});

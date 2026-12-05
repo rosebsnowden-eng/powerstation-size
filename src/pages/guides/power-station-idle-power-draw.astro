@@ -1,0 +1,328 @@
+---
+/**
+ * Idle / self-consumption from manufacturer documents only.
+ * runtimeFor adds idleW only when this page passes it. The live calculator
+ * does not, because most models publish no figure.
+ */
+import Base from '../../layouts/Base.astro';
+import Disclaimer from '../../components/Disclaimer.astro';
+import db from '../../data/power-stations.json';
+import { site } from '../../data/site.ts';
+import { devices } from '../../data/devices.ts';
+import { isCurrent, toStationSpec } from '../../lib/catalog.ts';
+import { runtimeFor, USABLE_CAPACITY_FACTOR, type DeviceInput } from '../../lib/calculate.ts';
+
+const fridge = devices.find((d) => d.id === 'fridge-home');
+if (!fridge || fridge.surge_w == null) throw new Error('fridge preset missing');
+
+const fridgeLoad: DeviceInput[] = [
+  {
+    id: fridge.id,
+    label: fridge.label,
+    watts: fridge.typical_w,
+    hours: fridge.default_hours,
+    dutyCycle: fridge.duty_cycle,
+    surgeWatts: fridge.surge_w,
+  },
+];
+const averageFridgeW = fridge.typical_w * fridge.duty_cycle;
+
+type IdleStation = (typeof db.stations)[number] & {
+  idle_w?: number | null;
+  idle_source_url?: string | null;
+  idle_verified_at?: string | null;
+  idle_source_quote?: string | null;
+};
+
+const published = (db.stations as IdleStation[]).filter(
+  (s) => isCurrent(s) && typeof s.idle_w === 'number',
+);
+
+const hours = (h: number) => `${h.toFixed(1)} h`;
+const rows = published.map((station) => {
+  const spec = toStationSpec(station);
+  const idleW = station.idle_w as number;
+  return {
+    station,
+    idleW,
+    without: runtimeFor(spec, fridgeLoad).averageHours,
+    withIdle: runtimeFor(spec, fridgeLoad, { idleW }).averageHours,
+  };
+});
+
+const jackery = rows.find((row) => row.station.id === 'jackery-explorer-1000-v2');
+if (!jackery) throw new Error('Jackery idle row missing');
+
+const calcHref = `/calculator/#calculator?load=${encodeURIComponent(`${fridge.id}:${fridge.typical_w}:${fridge.default_hours}:${fridge.duty_cycle}`)}&station=jackery-explorer-1000-v2`;
+
+const faq = [
+  {
+    q: 'Does a power station drain with nothing plugged in?',
+    a: 'With the AC outlets on, some makers publish a self-consumption or standby figure. The documents read for this page list about 10 W, about 15 W, and 18 W. Other manuals opened for this page publish no watt figure. A missing figure is not zero.',
+  },
+  {
+    q: 'What is EcoFlow DELTA 2 standby power consumption?',
+    a: 'The DELTA 2 user manual opened for this page is a 230 V edition. It does not list an idle wattage. It does list a default 2 hour standby shutoff when the output buttons are off. This page does not use a support-email figure.',
+  },
+  {
+    q: 'What is Jackery Explorer standby power consumption?',
+    a: 'Jackery\'s Explorer 1000 v2 FAQ lists Standby Power Consumption of 18 W. The FAQ does not define the test condition for that row. The page also says Energy Saving Mode can be turned off.',
+  },
+  {
+    q: 'How do I measure idle draw on my own unit?',
+    a: 'A plug-in watt meter, AC outlets switched on, nothing else plugged in, will show that unit. This site has not done that measurement. ResMed makes the same suggestion for a therapy device: use a power meter when conditions differ from the lab table.',
+  },
+];
+
+const origin = Astro.site ?? site.url;
+const path = '/guides/power-station-idle-power-draw/';
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'Power station idle draw: what each maker publishes (and what it does to fridge runtime)',
+  description:
+    'Manufacturer self-consumption figures where they exist: BLUETTI about 15 W and about 10 W, Jackery 18 W standby. Others in the manuals opened here publish none.',
+  url: new URL(path, origin).href,
+  publisher: { '@type': 'Organization', name: site.name },
+};
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+---
+
+<Base
+  title="Power station idle draw"
+  description="What BLUETTI, Jackery, EcoFlow, and Anker publish for power station idle draw, and what a published figure does to a fridge runtime estimate."
+  canonicalPath={path}
+>
+  <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
+  <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
+
+  <article class="mx-auto max-w-3xl px-4 py-16">
+    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-moss-700 dark:text-moss-300">Idle draw</p>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">
+      Power station idle draw: what each maker publishes (and what it does to fridge runtime)
+    </h1>
+    <p class="mt-6 max-w-[68ch] text-ink-600 dark:text-ink-300">
+      Idle draw here means power the station uses with the AC side on and little or no load.
+      It matters most for a small load: a cycling fridge, a CPAP, a router, a Starlink dish.
+      The numbers below are copied from manufacturer documents read 2026-12-05. This site has
+      not measured a station.
+    </p>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold tracking-tight">Published figures, and the gaps</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Makers that publish a figure in the documents below list about 10 W, about 15 W, and 18 W.
+        That is not a claim that most 1,000 Wh stations idle in a band. Others publish none.
+        A blank cell is "not in the document," not zero.
+      </p>
+      <div class="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
+        <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
+          <caption class="sr-only">Published power station idle or standby figures</caption>
+          <thead>
+            <tr class="border-b border-ink-200 dark:border-ink-800">
+              <th scope="col" class="px-4 py-3 font-semibold">Model</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Figure</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Document</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Read</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((row) => (
+                <tr class="border-b border-ink-100 dark:border-ink-800/60">
+                  <th scope="row" class="px-4 py-3 font-medium">
+                    <a href={`/stations/${row.station.id}/`} class="underline">
+                      {row.station.brand} {row.station.model}
+                    </a>
+                  </th>
+                  <td class="tabular px-4 py-3">{row.idleW} W</td>
+                  <td class="px-4 py-3">
+                    <a class="underline" href={(row.station as IdleStation).idle_source_url ?? '#'}>Source</a>
+                  </td>
+                  <td class="tabular px-4 py-3">{(row.station as IdleStation).idle_verified_at}</td>
+                </tr>
+              ))
+            }
+            <tr class="border-b border-ink-100 dark:border-ink-800/60">
+              <th scope="row" class="px-4 py-3 font-medium">
+                <a href="/stations/ecoflow-delta-2/" class="underline">EcoFlow DELTA 2</a>
+              </th>
+              <td class="px-4 py-3">Not published</td>
+              <td class="px-4 py-3">
+                <a class="underline" href="https://websiteoss.ecoflow.com/cms/upload/2022/12/13/EcoFlow%20DELTA%202-User%20Manual%20V1.0%20(EN)_1670906901065.pdf">230 V manual</a>
+              </td>
+              <td class="tabular px-4 py-3">2026-12-05</td>
+            </tr>
+            <tr>
+              <th scope="row" class="px-4 py-3 font-medium">
+                <a href="/stations/anker-solix-c1000/" class="underline">Anker SOLIX C1000</a>
+              </th>
+              <td class="px-4 py-3">Not published</td>
+              <td class="px-4 py-3">
+                <a class="underline" href="https://service.anker.com/article-description/Anker-SOLIX-C1000-C1000X-Portable-Power-Station-USER-GUIDE-A1761-en-GB">UK guide</a>
+              </td>
+              <td class="tabular px-4 py-3">2026-12-05</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="mt-4 space-y-3 text-sm text-ink-600 dark:text-ink-300">
+        <li class="max-w-[68ch]">
+          BLUETTI AC180 manual: "The self-consumption of AC180 is about 15W." It is the extra term
+          in the small-load formula. Inverter efficiency in that note is larger than 85 percent,
+          and depth of discharge in the example is 90 percent.
+        </li>
+        <li class="max-w-[68ch]">
+          BLUETTI Elite 100 V2 manual: self-consumption is about 10 W. The formula there is
+          capacity times depth of discharge times efficiency, divided by load plus self-consumption.
+          Efficiency is "over 90%." Depth of discharge in the note is 90 percent.
+        </li>
+        <li class="max-w-[68ch]">
+          Jackery Explorer 1000 v2 FAQ: the row is labelled "Standby Power Consumption" and the
+          value is 18 W. The FAQ does not say whether the AC outlets were on.
+        </li>
+        <li class="max-w-[68ch]">
+          The DELTA 2 manual opened here is the 230 V edition (AC input 220 to 240 V, capacity
+          printed as 1,024 Wh). It has no idle wattage. It is not applied to the US product-page
+          record in this catalog. No other DELTA idle figure is used.
+        </li>
+        <li class="max-w-[68ch]">
+          The Anker C1000 UK guide (230 V AC section) has no idle wattage. It does describe
+          auto-off, below.
+        </li>
+      </ul>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">What the term does to a fridge estimate</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        BLUETTI's own AC180 example is a 40 W refrigerator:
+        1,152 Wh times 90 percent times 85 percent, divided by (40 W + 15 W), about 17 hours.
+        That is their formula, quoted from the manual, not this site's.
+      </p>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        This site's fridge preset is {fridge.typical_w} W at {Math.round(fridge.duty_cycle * 100)} percent
+        duty, so the average is {averageFridgeW} W. Usable capacity is {USABLE_CAPACITY_FACTOR} times
+        nameplate, and AC watts are not divided by inverter efficiency a second time. The table adds
+        the published idle once, on the AC path. The {averageFridgeW} W average is an engineering
+        range for the fridge, not a measurement. The idle watts are the manufacturer figures above.
+      </p>
+      <div class="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
+        <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
+          <caption class="sr-only">Fridge runtime with and without published idle</caption>
+          <thead>
+            <tr class="border-b border-ink-200 dark:border-ink-800">
+              <th scope="col" class="px-4 py-3 font-semibold">Station</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Without idle</th>
+              <th scope="col" class="px-4 py-3 font-semibold">With published idle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((row) => (
+                <tr class="border-b border-ink-100 dark:border-ink-800/60">
+                  <th scope="row" class="px-4 py-3 font-medium">{row.station.brand} {row.station.model}</th>
+                  <td class="tabular px-4 py-3">{hours(row.without)}</td>
+                  <td class="tabular px-4 py-3">
+                    {hours(row.withIdle)} ({row.idleW} W added)
+                    {row.station.peak_is_surge === false ? <span class="block text-xs text-ink-500">Energy only. The peak is a boost rating, so the fridge start is not checked.</span> : null}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 max-w-[68ch] text-xs text-ink-500">
+        These hours assume the inverter can start the fridge. A boost-only peak is not treated as
+        that start. See <a href="/guides/can-a-portable-power-station-run-a-refrigerator/" class="underline">the refrigerator guide</a>.
+        The live calculator does not add idle, so a Jackery result there matches the "without idle" column
+        ({hours(jackery.without)}), not {hours(jackery.withIdle)}.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">ECO and auto-off can drop a cycling load</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        A fridge compressor rests. During that rest the station can see a small load and switch
+        the outlet off. The manuals say so in different words.
+      </p>
+      <ul class="mt-4 space-y-3 text-sm text-ink-600 dark:text-ink-300">
+        <li class="max-w-[68ch]">
+          Elite 100 V2: disable ECO when connecting small devices or critical appliances such as
+          lights and refrigerators. AC-ECO threshold 10 to 40 W, DC-ECO 5 to 20 W, auto-off 1 to
+          4 hours, set in the app. Both ECO modes are disabled by default.
+        </li>
+        <li class="max-w-[68ch]">
+          AC180: ECO turns AC and DC off after low or no load. The manual's AC threshold range is
+          15 to 30 W, and the DC range is 5 to 10 W, for 1, 2, 3, or 4 hours.
+        </li>
+        <li class="max-w-[68ch]">
+          Anker C1000 UK guide: AC outlets turn off if no plug is detected for more than 15 minutes.
+          With the output buttons off and no other load for 12 hours, the station powers off.
+          Standby duration can be set in the app.
+        </li>
+        <li class="max-w-[68ch]">
+          DELTA 2 230 V manual: the product defaults to 2 hours of standby time. With the output
+          buttons off and no other load for 2 hours, it shuts off. The AC power button also turns
+          off after 12 hours without a load. No watt threshold for that behavior is printed there.
+        </li>
+        <li class="max-w-[68ch]">
+          Jackery's FAQ says Energy Saving Mode can be turned off. It does not print the watt
+          threshold on the page read here.
+        </li>
+      </ul>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">DC ports skip the inverter term</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        A 12 V or USB load does not run the AC inverter, so the AC self-consumption term above
+        does not apply to a DC-only row. This site's DC path is only about 6 percent longer than
+        AC for the same watt number (inverter efficiency 0.85 divided by a 0.90 DC factor). That
+        constant is not a measurement of any station, and it is smaller than the idle gap in the
+        table. For a Starlink dish, whose published watts are already AC-input averages, see
+        <a href="/guides/what-size-power-station-for-starlink-mini/" class="text-moss-700 underline dark:text-moss-300">the Mini sizing guide</a>.
+      </p>
+    </section>
+
+    <section class="mt-12 rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 dark:border-ink-800 dark:bg-ink-900">
+      <h2 class="text-lg font-semibold tracking-tight">Calculator, fridge load without the idle term</h2>
+      <p class="mt-3 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        This link opens the {averageFridgeW} W average fridge on the Explorer 1000 v2. It matches
+        the "without idle" column. To include the 18 W FAQ figure, add it yourself or use the
+        table above. The formula is on the
+        <a href="/methodology/" class="underline">methodology</a> page.
+      </p>
+      <p class="mt-4 text-sm">
+        <a href={calcHref} class="text-moss-700 underline dark:text-moss-300">Open the fridge load</a>
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Questions</h2>
+      <dl class="mt-4 space-y-6">
+        {
+          faq.map((item) => (
+            <div>
+              <dt class="font-semibold">{item.q}</dt>
+              <dd class="mt-2 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">{item.a}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <div class="mt-10">
+      <Disclaimer />
+    </div>
+  </article>
+</Base>

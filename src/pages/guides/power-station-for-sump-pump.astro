@@ -1,0 +1,275 @@
+---
+/**
+ * Sump pump sizing from manufacturer datasheets only.
+ * Liberty ELV250 publishes full-load and locked-rotor amps.
+ * Zoeller M53 publishes running amps and no starting current.
+ * No seller watt ranges. No wiring instructions.
+ */
+import Base from '../../layouts/Base.astro';
+import Disclaimer from '../../components/Disclaimer.astro';
+import db from '../../data/power-stations.json';
+import { site } from '../../data/site.ts';
+import { devices } from '../../data/devices.ts';
+import { isCurrent, toStationSpec } from '../../lib/catalog.ts';
+import { runtimeFor, type DeviceInput } from '../../lib/calculate.ts';
+
+const pump = devices.find((d) => d.id === 'liberty-elv250');
+if (!pump || pump.surge_w == null) throw new Error('ELV250 preset missing');
+
+const LIBERTY = 'https://www.libertypumps.com/wholesale/wp-content/uploads/sites/3/ELV-Series_EN.pdf';
+const ZOELLER = 'https://waterproof.com/wp-content/uploads/2024/04/ZoellerM53TechnicalData.pdf';
+
+const zoeller115A = 9.7;
+const zoeller115V = 115;
+const zoeller230A = 4.8;
+const zoeller230V = 230;
+const zoeller115Va = zoeller115A * zoeller115V;
+const zoeller230Va = zoeller230A * zoeller230V;
+
+const load: DeviceInput[] = [
+  {
+    id: pump.id,
+    label: pump.label,
+    watts: pump.typical_w,
+    hours: pump.default_hours,
+    dutyCycle: pump.duty_cycle,
+    surgeWatts: pump.surge_w,
+  },
+];
+
+const stationIds = [
+  'jackery-explorer-1000-v2',
+  'bluetti-elite-100-v2',
+  'anker-solix-c1000',
+  'ecoflow-delta-2',
+] as const;
+
+const catalog = db.stations.filter(isCurrent);
+const byId = new Map(catalog.map((s) => [s.id, s]));
+const hours = (h: number) => `${h.toFixed(1)} h`;
+
+function limitLabel(constraint: string | null): string {
+  if (constraint === 'surge') return 'Published surge is below 920 VA';
+  if (constraint === 'surge_unverified') return 'Boost rating, start not checked';
+  if (constraint === 'continuous') return 'Continuous output is below 598 VA';
+  if (constraint === 'capacity') return 'Capacity short if the pump ran continuously';
+  return 'Clears 598 VA running and 920 VA locked-rotor product';
+}
+
+const rows = stationIds.map((id) => {
+  const station = byId.get(id);
+  if (!station) throw new Error(`Sump guide missing ${id}`);
+  const runtime = runtimeFor(toStationSpec(station), load);
+  return { station, runtime };
+});
+
+const calcHref = `/calculator/#calculator?load=${encodeURIComponent(`${pump.id}:${pump.typical_w}:${pump.default_hours}:${pump.duty_cycle}`)}&station=jackery-explorer-1000-v2`;
+
+const faq = [
+  {
+    q: 'What size power station for a sump pump?',
+    a: 'Start from the pump nameplate, not from horsepower. Liberty\'s ELV250 sheet lists 5.2 A full load and 8 A locked rotor at 115 V. That is 598 VA running and 920 VA at locked rotor, while the pump is actually running. How many minutes per hour it runs is not on the sheet.',
+  },
+  {
+    q: 'Can a portable power station run a sump pump?',
+    a: 'Only if continuous output covers the running figure and, when the maker publishes locked-rotor amps, a published inverter surge covers that start. A boost rating such as SurgePad or X-Boost is not used here as a motor-start clearance. A station is not a dedicated battery-backup pump and it is not a water alarm.',
+  },
+  {
+    q: 'Why do two 1/3 hp pumps not match?',
+    a: 'Zoeller\'s M53 sheet lists 9.7 A at 115 V and does not list locked-rotor amps. Liberty\'s ELV250 lists 5.2 A and 8 A locked rotor at 115 V. Horsepower does not make those the same load.',
+  },
+];
+
+const origin = Astro.site ?? site.url;
+const path = '/guides/power-station-for-sump-pump/';
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'What size power station for a sump pump? Running watts, start surge, and what a boost rating means',
+  description:
+    'Liberty ELV250 publishes 5.2 A full load and 8 A locked rotor at 115 V. Zoeller M53 publishes 4.8 to 9.7 A and no starting current. Not a basement guarantee.',
+  url: new URL(path, origin).href,
+  publisher: { '@type': 'Organization', name: site.name },
+};
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+---
+
+<Base
+  title="What size power station for a sump pump?"
+  description="Size a sump pump from nameplate amps. Liberty ELV250 lists 5.2 A running and 8 A locked rotor at 115 V. Zoeller M53 lists running amps and no starting current."
+  canonicalPath={path}
+>
+  <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
+  <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
+
+  <article class="mx-auto max-w-3xl px-4 py-16">
+    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-moss-700 dark:text-moss-300">Sump pump</p>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">
+      What size power station for a sump pump? Running watts, start surge, and what a boost rating means
+    </h1>
+    <p class="mt-6 max-w-[68ch] text-ink-600 dark:text-ink-300">
+      A flooded basement is the failure mode. A portable power station is not a dedicated
+      battery-backup sump pump, and it is not a water alarm. The figures below are nameplate amps
+      from pump datasheets, times volts. They are not a measured wattage, and they are not a
+      promise that a basement stays dry.
+    </p>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold tracking-tight">Three numbers, from the pump, not from horsepower</h2>
+      <ol class="mt-4 list-decimal space-y-3 pl-5 text-sm text-ink-600 dark:text-ink-300">
+        <li class="max-w-[68ch]">Running: full-load amps times volts, from the pump maker's sheet.</li>
+        <li class="max-w-[68ch]">Start: locked-rotor amps times volts, only when that sheet prints locked-rotor amps. If it does not, the start is not published.</li>
+        <li class="max-w-[68ch]">How long the pump runs per hour. Neither sheet below states that. This page does not invent a duty cycle.</li>
+      </ol>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Two datasheets, read 2026-12-05</h2>
+      <h3 class="mt-6 text-base font-semibold">Liberty ELV250, 115 V</h3>
+      <p class="mt-3 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Liberty's ELV-series sheet lists the 1/3 hp, 115 V row (EV250) at 5.2 A full load and 8 A
+        locked rotor. 5.2 times 115 is {pump.typical_w} VA while running. 8 times 115 is {pump.surge_w} VA
+        at locked rotor. The 230 V row on the same sheet is 2.6 A full load and 4 A locked rotor.
+        The sheet does not say how many minutes per hour the pump runs.
+        <a class="underline" href={LIBERTY}>Liberty ELV-series PDF</a>.
+        The calculator preset uses the 115 V products and a duty of 1, meaning "while it is running,"
+        for one example hour.
+      </p>
+      <h3 class="mt-6 text-base font-semibold">Zoeller M53, running amps only</h3>
+      <p class="mt-3 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Zoeller's Mighty-Mate technical data sheet for models 53, 57, 55, and 59 lists 3/10 hp and
+        amps of 4.8 to 9.7. The comparison chart prints 9.7 A at 115 V and 4.8 A at 230 V. 9.7 times
+        115 is {zoeller115Va.toLocaleString('en-US')} VA. 4.8 times 230 is {zoeller230Va.toLocaleString('en-US')} VA.
+        The sheet does not list locked-rotor or starting current. This site does not clear a station
+        against a guessed start, so the M53 is not a calculator preset.
+        <a class="underline" href={ZOELLER}>Zoeller technical data sheet</a>
+        (Zoeller copyright, hosted at the URL opened for this page).
+      </p>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        Those two pumps are both sold near a 1/3 hp class and they are not the same electrical load.
+        A single "1/3 hp watt" number would hide that. This page does not use seller blog ranges.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">What a boost rating means for a motor</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        The pump's motor start is not what the boost modes describe. BLUETTI's AC180 manual limits
+        Power Lifting to high-power heating devices. The Elite 100 V2 manual says that mode is only
+        for pure resistive loads. EcoFlow's DELTA 2 manual says X-Boost is more suitable for heating
+        devices and is not available for every appliance. Anker's C1000 guide says SurgePad works
+        better with devices that generate heat and does not support devices with voltage protection
+        or strict voltage requirements. None of those sentences says a pump "will not start." This
+        site still does not treat the boost number as clearance for a locked-rotor current.
+        The cross-brand table is
+        <a href="/guides/surge-vs-boost/" class="text-moss-700 underline dark:text-moss-300">surge versus boost</a>.
+      </p>
+      <div class="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
+        <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
+          <caption class="sr-only">ELV250 nameplate against four stations</caption>
+          <thead>
+            <tr class="border-b border-ink-200 dark:border-ink-800">
+              <th scope="col" class="px-4 py-3 font-semibold">Station</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Continuous</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Peak on the record</th>
+              <th scope="col" class="px-4 py-3 font-semibold">This 598 VA load</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((row) => (
+                <tr class="border-b border-ink-100 dark:border-ink-800/60">
+                  <th scope="row" class="px-4 py-3 font-medium">
+                    <a href={`/stations/${row.station.id}/`} class="underline">
+                      {row.station.brand} {row.station.model}
+                    </a>
+                  </th>
+                  <td class="tabular px-4 py-3">{row.station.output_continuous_w.toLocaleString('en-US')} W</td>
+                  <td class="tabular px-4 py-3">
+                    {row.station.output_peak_w.toLocaleString('en-US')} W
+                    {row.station.peak_is_surge === false ? <span class="block text-xs text-ink-500">boost, not surge</span> : <span class="block text-xs text-ink-500">published inverter surge</span>}
+                  </td>
+                  <td class="px-4 py-3">
+                    {limitLabel(row.runtime.bindingConstraint)}
+                    {row.runtime.bindingConstraint === null ? <span class="block text-xs text-ink-500">About {hours(row.runtime.averageHours)} if it ran continuously. Not a storm duty cycle.</span> : null}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 max-w-[68ch] text-xs text-ink-500">
+        "Clears" means the published numbers cover 598 VA and 920 VA on paper. It does not mean the
+        pump, the cord, and the station were tried together.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">What this page does not cover</h2>
+      <ul class="mt-4 space-y-3 text-sm text-ink-600 dark:text-ink-300">
+        <li class="max-w-[68ch]">
+          Window air conditioners. No compressor datasheet was used, and this page does not size one.
+        </li>
+        <li class="max-w-[68ch]">
+          Pumps whose sheets omit locked-rotor amps, including the Zoeller M53 above. Read the
+          nameplate on the pump you have. If locked rotor is blank, do not treat a continuous-watts
+          match as a start clearance.
+        </li>
+        <li class="max-w-[68ch]">
+          Household wiring, transfer switches, and hard-wired pumps. Zoeller's sheet says installation
+          of controls and wiring should be done by a qualified licensed electrician. This page gives
+          no wiring steps. Never backfeed a wall or dryer outlet.
+        </li>
+        <li class="max-w-[68ch]">
+          A cord-and-plug pump and a pump with a control panel are different installations. Either
+          one can still leave a basement wet if the station shuts off, the battery empties, or the
+          pump does not start.
+        </li>
+      </ul>
+    </section>
+
+    <section class="mt-12 rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 dark:border-ink-800 dark:bg-ink-900">
+      <h2 class="text-lg font-semibold tracking-tight">Calculator, Liberty ELV250 nameplate</h2>
+      <p class="mt-3 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        The link uses {pump.typical_w} W running and {pump.surge_w} W locked-rotor product, duty 1,
+        one hour, on the Explorer 1000 v2. Change the watts to your own nameplate amps times volts.
+        If your sheet has no locked-rotor figure, leave surge blank and do not read a clear result
+        as a start check.
+      </p>
+      <p class="mt-4 text-sm">
+        <a href={calcHref} class="text-moss-700 underline dark:text-moss-300">Open the ELV250 load</a>
+        {' · '}
+        <a href="/methodology/" class="underline">Methodology</a>
+        {' · '}
+        <a href="/guides/surge-vs-boost/" class="underline">Surge versus boost</a>
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Questions</h2>
+      <dl class="mt-4 space-y-6">
+        {
+          faq.map((item) => (
+            <div>
+              <dt class="font-semibold">{item.q}</dt>
+              <dd class="mt-2 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">{item.a}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <div class="mt-10">
+      <Disclaimer electrical />
+    </div>
+  </article>
+</Base>

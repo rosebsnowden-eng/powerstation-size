@@ -1,0 +1,394 @@
+---
+/**
+ * Starlink Mini and Standard sizing.
+ * Wattages are Starlink's published AC-input averages. 30 W and 85 W are
+ * midpoints of those ranges, labelled as such. No DC draw is published.
+ */
+import Base from '../../layouts/Base.astro';
+import Disclaimer from '../../components/Disclaimer.astro';
+import db from '../../data/power-stations.json';
+import { site } from '../../data/site.ts';
+import { devices } from '../../data/devices.ts';
+import { isCurrent, toStationSpec } from '../../lib/catalog.ts';
+import { runtimeFor, type DeviceInput } from '../../lib/calculate.ts';
+
+const catalog = db.stations.filter(isCurrent);
+const byId = new Map(catalog.map((s) => [s.id, s]));
+const mini = devices.find((d) => d.id === 'starlink-mini');
+const standard = devices.find((d) => d.id === 'starlink-standard');
+if (!mini || !standard) throw new Error('Starlink presets missing');
+
+const stationIds = [
+  'ecoflow-river-2-max',
+  'ecoflow-delta-3-plus',
+  'jackery-explorer-1000-v2',
+  'anker-solix-c1000',
+] as const;
+
+function load(id: string, watts: number, path: 'ac' | 'dc'): DeviceInput[] {
+  return [{ id, label: id, watts, hours: 12, dutyCycle: 1, surgeWatts: null, powerPath: path }];
+}
+
+const hours = (h: number) => `${h.toFixed(1)} h`;
+const n = (value: number) => value.toLocaleString('en-US');
+
+const rows = stationIds.map((id) => {
+  const station = byId.get(id);
+  if (!station) throw new Error(`Starlink guide missing ${id}`);
+  const spec = toStationSpec(station);
+  return {
+    station,
+    ac: runtimeFor(spec, load(mini.id, mini.typical_w, 'ac')).averageHours,
+    dc: runtimeFor(spec, load(mini.id, mini.typical_w, 'dc')).averageHours,
+    standard: runtimeFor(spec, load(standard.id, standard.typical_w, 'ac')).averageHours,
+  };
+});
+
+const river = rows[0];
+const bounds = [20, 25, 40].map((watts) => ({
+  watts,
+  ac: runtimeFor(toStationSpec(river.station), load(mini.id, watts, 'ac')).averageHours,
+}));
+
+const jackery = byId.get('jackery-explorer-1000-v2');
+const jackeryIdleW = (jackery as { idle_w?: number } | undefined)?.idle_w;
+if (!jackery || jackeryIdleW !== 18) throw new Error('Jackery standby figure missing');
+const jackeryPlain = runtimeFor(toStationSpec(jackery), load(mini.id, mini.typical_w, 'ac')).averageHours;
+const jackeryWithIdle = runtimeFor(toStationSpec(jackery), load(mini.id, mini.typical_w, 'ac'), {
+  idleW: jackeryIdleW,
+}).averageHours;
+
+const miniQuery = `${mini.id}:${mini.typical_w}:${mini.default_hours}:${mini.duty_cycle}`;
+const standardQuery = `${standard.id}:${standard.typical_w}:${standard.default_hours}:${standard.duty_cycle}`;
+const calcMini = `/calculator/#calculator?load=${encodeURIComponent(miniQuery)}&station=ecoflow-river-2-max`;
+const calcMiniDc = `/calculator/#calculator?load=${encodeURIComponent(`${miniQuery}:dc`)}&station=ecoflow-river-2-max`;
+const calcStandard = `/calculator/#calculator?load=${encodeURIComponent(standardQuery)}&station=ecoflow-river-2-max`;
+
+const faq = [
+  {
+    q: 'What size power station for a Starlink Mini?',
+    a: `Starlink's Mini spec sheet lists an average of 25 to 40 W. The Help Center lists 20 to 40 W average and 15 W idle. Both say the figures are AC-input averages. At the 30 W midpoint this site uses, a 512 Wh EcoFlow RIVER 2 Max is about ${hours(river.ac)} on AC. That is a planning estimate, not a measured runtime.`,
+  },
+  {
+    q: 'Can I run a Starlink Mini from USB-C?',
+    a: 'The Mini spec sheet requires USB Power Delivery of 100 W at 20 V / 5 A minimum, with Starlink\'s USB-C to barrel jack cable. A port below that published minimum does not meet the spec sheet.',
+  },
+  {
+    q: 'How long will a power station run a Starlink Standard?',
+    a: `The Standard 4 X spec sheet lists an average of 75 to 100 W. At the 85 W midpoint, the same 512 Wh RIVER 2 Max is about ${hours(river.standard)} on AC. Standard Actuated is a different Help Center band, 50 to 75 W.`,
+  },
+  {
+    q: 'Does DC use less power than the AC outlet?',
+    a: 'Starlink does not publish a DC-side average. This site\'s DC path is about 6 percent longer than AC for the same watt number. That is a model constant, not a Starlink measurement.',
+  },
+];
+
+const origin = Astro.site ?? site.url;
+const path = '/guides/what-size-power-station-for-starlink-mini/';
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'What size power station for a Starlink Mini? Hours by model, AC outlet vs USB-C',
+  description:
+    'Starlink Mini averages 25 to 40 W on the spec sheet and 20 to 40 W on the Help Center. Both are AC-input figures. Hours are calculated, not measured.',
+  url: new URL(path, origin).href,
+  publisher: { '@type': 'Organization', name: site.name },
+};
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+---
+
+<Base
+  title="What size power station for a Starlink Mini?"
+  description="Starlink Mini averages 25 to 40 W on the spec sheet and 20 to 40 W on the Help Center. Hours by model, AC outlet versus USB-C. Calculated from published specs."
+  canonicalPath={path}
+>
+  <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
+  <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
+
+  <article class="mx-auto max-w-3xl px-4 py-16">
+    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-moss-700 dark:text-moss-300">Starlink</p>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">
+      What size power station for a Starlink Mini? Hours by model, AC outlet vs USB-C
+    </h1>
+    <p class="mt-6 max-w-[68ch] text-ink-600 dark:text-ink-300">
+      Starlink is a trademark of SpaceX. This site is not affiliated with SpaceX or Starlink.
+      The hours below are calculated from published specs. This site has not measured a dish.
+    </p>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold tracking-tight">The short answer</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Use Starlink's published average, not a single watt someone typed into a forum. The Mini
+        spec sheet says average power consumption is 25 to 40 W. The Help Center says 20 to 40 W
+        average and 15 W idle. They differ. This page uses {mini.typical_w} W as the midpoint of
+        the spec sheet range. That midpoint is an assumption, labelled as one.
+      </p>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        On that {mini.typical_w} W figure, a {n(river.station.capacity_wh)} Wh
+        <a href="/stations/ecoflow-river-2-max/" class="text-moss-700 underline dark:text-moss-300">EcoFlow RIVER 2 Max</a>
+        lasts about {hours(river.ac)} on AC and about {hours(river.dc)} on the site's DC path.
+        A Standard 4 / 4 X kit at the {standard.typical_w} W midpoint of 75 to 100 W lasts about
+        {hours(river.standard)} on the same pack. Usable capacity here is 85 percent of nameplate.
+        See the <a href="/methodology/" class="text-moss-700 underline dark:text-moss-300">methodology</a>.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">What Starlink publishes</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Two official pages, read 2026-12-05, do not print the same Mini average.
+      </p>
+      <div class="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
+        <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
+          <caption class="sr-only">Starlink published power figures</caption>
+          <thead>
+            <tr class="border-b border-ink-200 dark:border-ink-800">
+              <th scope="col" class="px-4 py-3 font-semibold">Kit</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Published figure</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Where</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="border-b border-ink-100 dark:border-ink-800/60">
+              <th scope="row" class="px-4 py-3 font-medium">Mini</th>
+              <td class="px-4 py-3">Average 25 to 40 W. Input rating 12 to 48 V, 60 W.</td>
+              <td class="px-4 py-3">
+                <a class="underline" href="https://starlink.com/public-files/specification_sheet_mini.pdf">Spec sheet</a>
+              </td>
+            </tr>
+            <tr class="border-b border-ink-100 dark:border-ink-800/60">
+              <th scope="row" class="px-4 py-3 font-medium">Mini</th>
+              <td class="px-4 py-3">Average 20 to 40 W. Idle 15 W.</td>
+              <td class="px-4 py-3">
+                <a class="underline" href="https://starlink.com/support/article/18836c7e-2d97-6153-fe67-c18427bd0558">Help Center</a>
+              </td>
+            </tr>
+            <tr class="border-b border-ink-100 dark:border-ink-800/60">
+              <th scope="row" class="px-4 py-3 font-medium">Standard 4 X</th>
+              <td class="px-4 py-3">Average 75 to 100 W.</td>
+              <td class="px-4 py-3">
+                <a class="underline" href="https://starlink.com/public-files/specification_sheet_standard.pdf">Spec sheet</a>
+              </td>
+            </tr>
+            <tr class="border-b border-ink-100 dark:border-ink-800/60">
+              <th scope="row" class="px-4 py-3 font-medium">Standard 4, 4 X, Enterprise</th>
+              <td class="px-4 py-3">Average 75 to 100 W. Idle 20 W.</td>
+              <td class="px-4 py-3">Same Help Center page</td>
+            </tr>
+            <tr>
+              <th scope="row" class="px-4 py-3 font-medium">Standard Actuated</th>
+              <td class="px-4 py-3">Average 50 to 75 W. Idle 20 W.</td>
+              <td class="px-4 py-3">Same Help Center page</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        The Help Center says these figures include the Starlink, the Wi-Fi router, the power
+        supply, and the cables, and that they are AC input averages. Power use can vary with
+        temperature, location, and use. Starlink does not publish a DC-side average and does not
+        publish peak watts for these kits. A newer kit that is not in the Help Center section
+        opened for this page is not given a wattage here.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Three ways to power a Mini</h2>
+      <ol class="mt-4 list-decimal space-y-3 pl-5 text-sm text-ink-600 dark:text-ink-300">
+        <li class="max-w-[68ch]">
+          The included supply on an AC outlet. The spec sheet lists that supply at 100 to 240 V.
+        </li>
+        <li class="max-w-[68ch]">
+          USB-C. The spec sheet line is "USB PD Requirement 100W, 20V/5A Minimum" with Starlink's
+          USB-C to barrel jack cable. The
+          <a class="underline" href="https://www.starlink.com/mv/support/article/a7fe6525-5356-a837-48e6-33df176cdbc5">Help Center page on powering a Mini</a>
+          says to use a USB-C cable and a 100 W USB Power Delivery supply at 20 V / 5 A, and that
+          Starlink sells that cable. A source under that published minimum does not meet the spec.
+        </li>
+        <li class="max-w-[68ch]">
+          A DC source that meets the spec sheet input rating of 12 to 48 V, 60 W. That rating is
+          not an average draw. This page does not describe cable builds or socket wiring.
+        </li>
+      </ol>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        The same Help Center page says a battery can power the Mini if the battery meets Starlink's
+        power requirements. It points to Starlink's own USB-C cable and the spec sheet.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Hours at the {mini.typical_w} W midpoint</h2>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        AC hours use the site formula: nameplate times 0.85, divided by watts. DC hours use the
+        same watts times 0.85 / 0.90, so the DC clock is longer by about 6 percent. Starlink's
+        watts are already AC-input averages. Putting them on the DC path is an estimate. The
+        {standard.typical_w} W column is the Standard 4 / 4 X midpoint, AC only.
+      </p>
+      <div class="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
+        <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
+          <caption class="sr-only">Calculated Starlink hours by station</caption>
+          <thead>
+            <tr class="border-b border-ink-200 dark:border-ink-800">
+              <th scope="col" class="px-4 py-3 font-semibold">Station</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Wh</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Mini {mini.typical_w} W AC</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Mini {mini.typical_w} W DC</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Standard {standard.typical_w} W AC</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((row) => (
+                <tr class="border-b border-ink-100 dark:border-ink-800/60">
+                  <th scope="row" class="px-4 py-3 font-medium">
+                    <a href={`/stations/${row.station.id}/`} class="underline">{row.station.brand} {row.station.model}</a>
+                  </th>
+                  <td class="tabular px-4 py-3">{n(row.station.capacity_wh)}</td>
+                  <td class="tabular px-4 py-3">{hours(row.ac)}</td>
+                  <td class="tabular px-4 py-3">{hours(row.dc)}</td>
+                  <td class="tabular px-4 py-3">{hours(row.standard)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-xs text-ink-500">
+        No inverter idle is in this table. Jackery publishes 18 W standby. Adding it is in the next section.
+        The catalog's <a href="/stations/anker-solix-c300/" class="underline">Anker SOLIX C300</a> is the AC model.
+        The C300 DC is a different product and is not in this catalog.
+      </p>
+      <h3 class="mt-6 text-base font-semibold">Same RIVER 2 Max, other Mini watts, AC only</h3>
+      <ul class="mt-3 space-y-2 text-sm text-ink-600 dark:text-ink-300">
+        {
+          bounds.map((bound) => (
+            <li class="max-w-[68ch]">
+              {bound.watts} W: about {hours(bound.ac)}.
+              {bound.watts === 20 ? ' Help Center low end.' : ''}
+              {bound.watts === 25 ? ' Spec sheet low end.' : ''}
+              {bound.watts === 40 ? ' High end of both published ranges.' : ''}
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Ports that meet the 100 W requirement</h2>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        USB-C wattage is not a field in the station database, because it was not on the product
+        pages used as those records' sources. These lines are from the manuals and FAQ opened
+        for this page on 2026-12-05.
+      </p>
+      <ul class="mt-4 space-y-3 text-sm text-ink-600 dark:text-ink-300">
+        <li class="max-w-[68ch]">
+          <a href="/stations/ecoflow-river-2-max/" class="underline">RIVER 2 Max</a>:
+          the user manual lists USB-C output at 5/9/12/15/20 V, 5 A, 100 W max, and DC output at
+          12.6 V, 10 A, 126 W max. The AC line in that same block is marked 230 V.
+          <a class="underline" href="https://websiteoss.ecoflow.com/cms/upload/2023/3/20/EcoFlow%20RIVER%202%20Max-User%20Manual%20%28EN%29%20V1.0_1679286884683.pdf">Manual</a>.
+        </li>
+        <li class="max-w-[68ch]">
+          <a href="/stations/jackery-explorer-1000-v2/" class="underline">Jackery Explorer 1000 v2</a>:
+          the FAQ lists one USB-C output at 100 W max and one at 30 W max, plus a 12 V / 10 A car
+          port. AC output on that page is 120 V.
+          <a class="underline" href="https://faq.jackery.com/hc/en-us/articles/52303615153051-Explorer-1000-V2-Basic-Information">FAQ</a>.
+        </li>
+        <li class="max-w-[68ch]">
+          <a href="/stations/anker-solix-c1000/" class="underline">Anker SOLIX C1000</a>:
+          the UK user guide lists a USB-C output at 20 V 5 A, 100 W max, and another USB-C at 30 W
+          max. That guide's AC section is 230 V.
+          <a class="underline" href="https://service.anker.com/article-description/Anker-SOLIX-C1000-C1000X-Portable-Power-Station-USER-GUIDE-A1761-en-GB">UK guide</a>.
+        </li>
+        <li class="max-w-[68ch]">
+          <a href="/stations/bluetti-ac180/" class="underline">BLUETTI AC180</a>:
+          the user manual lists USB-C PD 100 W and a 12 V / 10 A port. The product page was out of
+          stock when the catalog was last read.
+        </li>
+      </ul>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        There is no ranking. A 100 W port is a requirement from Starlink, not a score. DELTA 3 Plus
+        is in the hours table because its capacity is in the catalog. This page does not claim a
+        USB-C wattage for it.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">AC, USB-C, and inverter idle</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        The DC column above is not a measurement of the Mini. Starlink publishes no DC-side draw.
+        The site's DC factor is only about 6 percent. Jackery's FAQ lists standby power consumption
+        of {jackeryIdleW} W and does not define the test condition on that row. If that {jackeryIdleW} W
+        is added once on the AC path, the same {mini.typical_w} W Mini on the Explorer 1000 v2 goes
+        from about {hours(jackeryPlain)} to about {hours(jackeryWithIdle)}. The calculator link below
+        does not add standby. The
+        <a href="/guides/power-station-idle-power-draw/" class="text-moss-700 underline dark:text-moss-300">idle draw guide</a>
+        shows which makers publish a figure.
+      </p>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        A small load can also sit inside an auto-off threshold. BLUETTI's Elite 100 V2 manual sets
+        AC-ECO at 10 to 40 W. The AC180 manual sets an AC threshold of 15 to 30 W and turns AC and
+        DC off after low or no load. Anker's C1000 UK guide turns AC outlets off if no plug is
+        detected for more than 15 minutes. Check the setting on the unit you own. This page does
+        not name a cause for a dish that drops offline.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Standard kit, briefly</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Standard 4 X on the spec sheet, and Standard 4 / 4 X / Enterprise on the Help Center, are
+        75 to 100 W average. Idle on the Help Center is 20 W. Standard Actuated is 50 to 75 W.
+        The preset is named for Standard 4 / 4 X and uses {standard.typical_w} W, the midpoint.
+        Starlink also publishes a DC-DC supply with input 12 to 48 V DC at 30 A and output 56 V
+        at 3.57 A.
+        <a class="underline" href="https://starlink.com/public-files/specification_sheet_standard_dc_dc_power_supply.pdf">That spec sheet</a>
+        is the supply's rating, not a published average draw for the dish.
+      </p>
+    </section>
+
+    <section class="mt-12 rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 dark:border-ink-800 dark:bg-ink-900">
+      <h2 class="text-lg font-semibold tracking-tight">Calculator, this load</h2>
+      <p class="mt-3 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        The links open the same formula, with the RIVER 2 Max selected. Change the watts if you
+        want an end of the published range instead of the midpoint.
+      </p>
+      <p class="mt-4 text-sm">
+        <a href={calcMini} class="text-moss-700 underline dark:text-moss-300">Mini, {mini.typical_w} W, AC</a>
+        {' · '}
+        <a href={calcMiniDc} class="text-moss-700 underline dark:text-moss-300">Mini, {mini.typical_w} W, DC estimate</a>
+        {' · '}
+        <a href={calcStandard} class="text-moss-700 underline dark:text-moss-300">Standard 4 / 4 X, {standard.typical_w} W, AC</a>
+      </p>
+      <p class="mt-4 text-sm text-ink-600 dark:text-ink-300">
+        Related: <a href="/guides/how-long-will-a-1000wh-power-station-last/" class="underline">how long 1,000 Wh lasts</a>,
+        and the <a href="/methodology/" class="underline">methodology</a>.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Questions</h2>
+      <dl class="mt-4 space-y-6">
+        {
+          faq.map((item) => (
+            <div>
+              <dt class="font-semibold">{item.q}</dt>
+              <dd class="mt-2 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">{item.a}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <div class="mt-10">
+      <Disclaimer />
+    </div>
+  </article>
+</Base>

@@ -1,0 +1,302 @@
+---
+/**
+ * ResMed AirSense power table. Gate B: not medical advice, no therapy changes,
+ * no MedicalDevice schema. Figures are ResMed's lab table, read 2026-12-05.
+ */
+import Base from '../../layouts/Base.astro';
+import Disclaimer from '../../components/Disclaimer.astro';
+import db from '../../data/power-stations.json';
+import { site } from '../../data/site.ts';
+import { isCurrent, toStationSpec } from '../../lib/catalog.ts';
+import { runtimeFor, type DeviceInput } from '../../lib/calculate.ts';
+
+const RESMED =
+  'https://www.resmed-healthcare.de/wp-content/uploads/2025/10/1018528r11_Uebers_Stromverbrauch-Geraete_RDE_PDF-1.pdf';
+const AIRSENSE11 =
+  'https://document.resmed.com/documents/products/machine/airsense-11/user-guide/airsense11_user-guide_anz_eng.pdf';
+const AIR10_DC =
+  'https://document.resmed.com/documents/products/accessory/air-10-s9-90w-dc-converter/user-guide/air10-s9-dc-converter-90w_user-guide_glo_mul.pdf';
+
+const configs = [
+  { model: 'AirSense 11', setup: 'Humidifier off', wh: 7, standby: 2 },
+  { model: 'AirSense 11', setup: 'HumidAir 11', wh: 19, standby: 2 },
+  { model: 'AirSense 11', setup: 'HumidAir 11 and ClimateLineAir 11', wh: 55, standby: 2 },
+  { model: 'AirSense 10', setup: 'Humidifier off', wh: 7, standby: 5 },
+  { model: 'AirSense 10', setup: 'HumidAir', wh: 22, standby: 5 },
+  { model: 'AirSense 10', setup: 'HumidAir and ClimateLineAir', wh: 34, standby: 5 },
+  { model: 'AirMini', setup: 'As listed', wh: 6.3, standby: 1 },
+] as const;
+
+const NIGHT_H = 8;
+const stationIds = ['anker-solix-c300', 'ecoflow-river-2-max', 'jackery-explorer-1000-v2'] as const;
+const catalog = db.stations.filter(isCurrent);
+const byId = new Map(catalog.map((s) => [s.id, s]));
+
+function one(watts: number): DeviceInput[] {
+  return [
+    {
+      id: 'resmed-row',
+      label: 'ResMed lab row',
+      watts,
+      hours: NIGHT_H,
+      dutyCycle: 1,
+      surgeWatts: null,
+    },
+  ];
+}
+
+const hours = (h: number) => `${h.toFixed(1)} h`;
+const nights = (h: number) => (h / NIGHT_H).toFixed(2);
+
+const hourRows = stationIds.map((id) => {
+  const station = byId.get(id);
+  if (!station) throw new Error(`ResMed guide missing ${id}`);
+  const spec = toStationSpec(station);
+  const at = (watts: number) => runtimeFor(spec, one(watts)).averageHours;
+  return {
+    station,
+    dry: at(7),
+    humid11: at(19),
+    tube11: at(55),
+    humid10: at(22),
+    tube10: at(34),
+  };
+});
+
+const jackery = byId.get('jackery-explorer-1000-v2');
+const jackeryIdle = (jackery as { idle_w?: number } | undefined)?.idle_w;
+if (!jackery || jackeryIdle !== 18) throw new Error('Jackery idle missing');
+const jackeryDry = runtimeFor(toStationSpec(jackery), one(7)).averageHours;
+const jackeryDryIdle = runtimeFor(toStationSpec(jackery), one(7), { idleW: jackeryIdle }).averageHours;
+
+const calcDry = `/calculator/#calculator?load=${encodeURIComponent('cpap-no-humidifier:7:8:1')}`;
+const calcTube = `/calculator/#calculator?load=${encodeURIComponent('cpap-humidifier:55:8:1')}`;
+const calcHumid = `/calculator/#calculator?load=${encodeURIComponent('airsense-11-humidifier:19:8:1')}`;
+
+const faq = [
+  {
+    q: 'How many watts does an AirSense 11 use per hour?',
+    a: 'ResMed\'s lab table lists 7 watt-hours per hour without a humidifier, 19 with HumidAir 11, and 55 with HumidAir 11 and ClimateLineAir 11. Standby is 2 watt-hours. Other settings differ. This is not medical advice.',
+  },
+  {
+    q: 'What is AirSense 11 wattage with a humidifier?',
+    a: '19 watt-hours per hour with HumidAir 11, and 55 with HumidAir 11 plus ClimateLineAir 11, in that same lab table. The AirSense 11 user guide also lists a 65 W supply with typical power consumption of 56.1 W and peak of 73.2 W. That is the supply rating, not one of the three configuration rows.',
+  },
+  {
+    q: 'Will a small power station run a CPAP overnight?',
+    a: 'On the 7 Wh per hour lab row, several catalog capacities cover an 8 hour example. On the 55 Wh per hour row, a 288 Wh pack does not cover 8 hours under this site\'s 0.85 usable factor. That is an energy estimate for ResMed\'s lab inputs. It is not a statement that a station is appropriate for therapy, and it is not a substitute for the battery the device maker specifies or for a medical-grade UPS.',
+  },
+];
+
+const origin = Astro.site ?? site.url;
+const path = '/guides/resmed-airsense-power-use-watt-hours/';
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline:
+    'ResMed AirSense 10 and 11 power use: ResMed\'s own watt-hours per hour, and how long a power station lasts',
+  description:
+    'ResMed lab table: AirSense 11 is 7, 19, and 55 watt-hours per hour. AirSense 10 is 7, 22, and 34. Not medical advice.',
+  url: new URL(path, origin).href,
+  publisher: { '@type': 'Organization', name: site.name },
+};
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+---
+
+<Base
+  title="ResMed AirSense 10 and 11 power use"
+  description="ResMed's lab table for AirSense 11 is 7, 19, and 55 watt-hours per hour. AirSense 10 is 7, 22, and 34. Planning hours only. Not medical advice."
+  canonicalPath={path}
+>
+  <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
+  <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
+
+  <article class="mx-auto max-w-3xl px-4 py-16">
+    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-moss-700 dark:text-moss-300">CPAP power</p>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">
+      ResMed AirSense 10 and 11 power use: ResMed's own watt-hours per hour, and how long a power station lasts
+    </h1>
+    <p class="mt-6 max-w-[68ch] text-ink-600 dark:text-ink-300">
+      This page is not medical advice. It does not replace your clinician, your equipment provider,
+      or the battery system the device manufacturer specifies. A portable power station is not a
+      medical device and is not a substitute for a medical-grade UPS. Do not change humidifier,
+      heated tube, or therapy settings to fit a battery unless your clinician says that change is
+      appropriate. ResMed, AirSense, HumidAir, ClimateLineAir, and AirMini are trademarks of ResMed.
+      This site is not affiliated with ResMed.
+    </p>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold tracking-tight">ResMed's lab table</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        ResMed's power table, read 2026-12-05, lists watt-hours per hour of operation and a standby
+        figure. The note on the sheet says the values were measured under lab conditions, that other
+        conditions, settings, or combinations can change the result, and that the actual draw should
+        then be measured with a power meter.
+        <a class="underline" href={RESMED}>ResMed table (PDF)</a>.
+      </p>
+      <div class="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
+        <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
+          <caption class="sr-only">ResMed lab watt-hours per hour</caption>
+          <thead>
+            <tr class="border-b border-ink-200 dark:border-ink-800">
+              <th scope="col" class="px-4 py-3 font-semibold">Device</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Configuration</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Per hour</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Standby</th>
+              <th scope="col" class="px-4 py-3 font-semibold">{NIGHT_H} h example</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              configs.map((row) => (
+                <tr class="border-b border-ink-100 dark:border-ink-800/60">
+                  <th scope="row" class="px-4 py-3 font-medium">{row.model}</th>
+                  <td class="px-4 py-3">{row.setup}</td>
+                  <td class="tabular px-4 py-3">{row.wh} Wh</td>
+                  <td class="tabular px-4 py-3">{row.standby} Wh</td>
+                  <td class="tabular px-4 py-3">{(row.wh * NIGHT_H).toLocaleString('en-US')} Wh</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        Eight hours is an example length, not a prescribed night. 7 times 8 is 56 Wh, 19 times 8 is
+        152 Wh, and 55 times 8 is 440 Wh, before any station losses. AirSense 10 standby in the
+        table is 5 Wh. AirSense 11 standby is 2 Wh. AirMini is 6.3 Wh per hour and 1 Wh standby.
+      </p>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        The AirSense 11 user guide lists a separate supply rating: a 65 W power supply, typical
+        power consumption 56.1 W, peak power consumption 73.2 W.
+        <a class="underline" href={AIRSENSE11}>User guide</a>.
+        That typical figure sits next to the 55 Wh per hour heated-tube row. It is not a fourth
+        configuration, and it is not evidence that every night draws 56.1 W.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Example hours on three catalog stations</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Hours are nameplate times 0.85, divided by the lab watt-hours per hour. "Example nights"
+        divides those hours by 8. Startup inrush is not in this table. A passing energy check does
+        not mean the machine, the adapter, and the power source are a compatible set. Confirm that
+        with the device maker and your equipment provider.
+      </p>
+      <div class="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-ink-200 dark:border-ink-800">
+        <table class="w-full border-collapse bg-white text-left text-sm dark:bg-ink-900">
+          <caption class="sr-only">Estimated hours from ResMed lab rows</caption>
+          <thead>
+            <tr class="border-b border-ink-200 dark:border-ink-800">
+              <th scope="col" class="px-4 py-3 font-semibold">Station</th>
+              <th scope="col" class="px-4 py-3 font-semibold">7 Wh/h</th>
+              <th scope="col" class="px-4 py-3 font-semibold">19 Wh/h</th>
+              <th scope="col" class="px-4 py-3 font-semibold">55 Wh/h</th>
+              <th scope="col" class="px-4 py-3 font-semibold">34 Wh/h</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              hourRows.map((row) => (
+                <tr class="border-b border-ink-100 dark:border-ink-800/60">
+                  <th scope="row" class="px-4 py-3 font-medium">
+                    <a href={`/stations/${row.station.id}/`} class="underline">
+                      {row.station.brand} {row.station.model}
+                    </a>
+                    <span class="block text-xs font-normal text-ink-500">{row.station.capacity_wh.toLocaleString('en-US')} Wh</span>
+                  </th>
+                  <td class="tabular px-4 py-3">{hours(row.dry)}<span class="block text-xs text-ink-500">{nights(row.dry)} x 8 h</span></td>
+                  <td class="tabular px-4 py-3">{hours(row.humid11)}<span class="block text-xs text-ink-500">{nights(row.humid11)} x 8 h</span></td>
+                  <td class="tabular px-4 py-3">{hours(row.tube11)}<span class="block text-xs text-ink-500">{nights(row.tube11)} x 8 h</span></td>
+                  <td class="tabular px-4 py-3">{hours(row.tube10)}<span class="block text-xs text-ink-500">{nights(row.tube10)} x 8 h</span></td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-xs text-ink-500">
+        19 Wh/h is AirSense 11 with HumidAir 11. 55 Wh/h is AirSense 11 with humidifier and heated
+        tube. 34 Wh/h is AirSense 10 with humidifier and heated tube. AirSense 10 with HumidAir only
+        is 22 Wh/h and is a separate calculator row.
+      </p>
+      <p class="mt-4 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        Inverter idle can be larger than the dry lab figure. Jackery's FAQ lists 18 W standby.
+        On the Explorer 1000 v2, the 7 Wh per hour row is about {hours(jackeryDry)} without that
+        term and about {hours(jackeryDryIdle)} if 18 W is added on the AC path. The calculator
+        links below do not add standby. See
+        <a href="/guides/power-station-idle-power-draw/" class="text-moss-700 underline dark:text-moss-300">idle draw</a>.
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">What ResMed documents for DC</h2>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        The Air10 DC/DC Converter 90 W, model 370003, takes 12 V or 24 V in (13 A or 6.5 A) and
+        puts out 24 V at 3.75 A. The guide describes a vehicle cigarette-lighter socket on a
+        negative-ground system. It does not mention portable power stations, so this page does not
+        say ResMed has approved that use.
+        <a class="underline" href={AIR10_DC}>Converter guide</a>.
+      </p>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        The AirSense 11 user guide lists an Air11 DC/DC converter as a compatible accessory. The
+        specifications section read for this page does not publish that converter's input ratings.
+        A ResMed converter is a ResMed accessory. This page does not treat it as a power supply for
+        another manufacturer's machine.
+      </p>
+      <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
+        Where a manufacturer allows a DC adapter, the calculator can put a row on DC. That changes
+        the energy estimate. It is not a compatibility approval.
+      </p>
+    </section>
+
+    <section class="mt-12 rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 dark:border-ink-800 dark:bg-ink-900">
+      <h2 class="text-lg font-semibold tracking-tight">Calculator, one configuration at a time</h2>
+      <p class="mt-3 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">
+        Pick the row that matches the machine you were prescribed. Do not add two CPAP rows for
+        one machine. The broader backup page, with station picks, is
+        <a href="/guides/cpap-backup-power/" class="underline">battery backup for a CPAP</a>.
+      </p>
+      <p class="mt-4 text-sm">
+        <a href={calcDry} class="text-moss-700 underline dark:text-moss-300">7 W, humidifier off</a>
+        {' · '}
+        <a href={calcHumid} class="text-moss-700 underline dark:text-moss-300">19 W, AirSense 11 humidifier</a>
+        {' · '}
+        <a href={calcTube} class="text-moss-700 underline dark:text-moss-300">55 W, AirSense 11 heated tube</a>
+      </p>
+      <p class="mt-4 text-sm">
+        <a href="/methodology/" class="underline">Methodology</a>
+        {' · '}
+        <a href="/scenarios/cpap-overnight/" class="underline">Dry scenario</a>
+        {' · '}
+        <a href="/scenarios/cpap-night-humidifier/" class="underline">Heated-tube scenario</a>
+      </p>
+    </section>
+
+    <section class="mt-12">
+      <h2 class="text-xl font-semibold tracking-tight">Questions</h2>
+      <dl class="mt-4 space-y-6">
+        {
+          faq.map((item) => (
+            <div>
+              <dt class="font-semibold">{item.q}</dt>
+              <dd class="mt-2 max-w-[68ch] text-sm text-ink-600 dark:text-ink-300">{item.a}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <div class="mt-10">
+      <Disclaimer medical />
+    </div>
+  </article>
+</Base>

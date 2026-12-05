@@ -216,7 +216,7 @@ const campHref = `/calculator/#calculator?load=${encodeURIComponent(scenarioQuer
                   <td class="tabular px-4 py-3">{row.watts} W</td>
                   <td class="tabular px-4 py-3">{Math.round(row.dutyCycle * 100)}%</td>
                   <td class="tabular px-4 py-3">{n(row.dailyWh)} Wh</td>
-                  <td class="tabular px-4 py-3">{row.surgeWatts ? `${n(row.surgeWatts)} W` : '—'}</td>
+                  <td class="tabular px-4 py-3">{row.surgeWatts ? `${n(row.surgeWatts)} W` : 'n/a'}</td>
                 </tr>
               ))
             }

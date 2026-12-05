@@ -97,6 +97,28 @@ stations.forEach((s, i) => {
     errors.push(`${where}: output_peak_w is below output_continuous_w.`);
   }
 
+  // idle_w is a manufacturer self-consumption or standby figure. It is omitted
+  // when no manual states one. A number requires its own source, because it
+  // usually lives in a manual rather than on the product page in source_url.
+  const idlePresent = s.idle_w != null || s.idle_source_url != null || s.idle_verified_at != null || s.idle_source_quote != null;
+  if (s.idle_w == null) {
+    if (idlePresent) {
+      errors.push(`${where}: idle source fields are set but idle_w is null. Omit all of them, or publish the figure.`);
+    }
+  } else if (typeof s.idle_w !== 'number' || !Number.isFinite(s.idle_w) || s.idle_w <= 0) {
+    errors.push(`${where}: idle_w must be a positive number when present, got ${JSON.stringify(s.idle_w)}.`);
+  } else {
+    if (typeof s.idle_source_url !== 'string' || !/^https?:\/\//.test(s.idle_source_url)) {
+      errors.push(`${where}: idle_w requires an absolute idle_source_url.`);
+    }
+    if (typeof s.idle_verified_at !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.idle_verified_at)) {
+      errors.push(`${where}: idle_w requires idle_verified_at as YYYY-MM-DD.`);
+    }
+    if (typeof s.idle_source_quote !== 'string' || s.idle_source_quote.trim() === '') {
+      errors.push(`${where}: idle_w requires a non-empty idle_source_quote.`);
+    }
+  }
+
   if (typeof s.peak_is_surge !== 'boolean') {
     errors.push(
       `${where}: peak_is_surge must be true or false. ` +

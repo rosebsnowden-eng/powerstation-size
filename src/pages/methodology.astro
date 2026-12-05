@@ -100,11 +100,13 @@ const steps = [
       visible before you buy.
     </p>
     <p class="mt-4 max-w-[68ch] text-ink-600 dark:text-ink-300">
-      CPAP without a humidifier is treated as 45 W for 8 hours (360 Wh) plus a phone charge, 384 Wh
-      daily, 542 Wh nameplate after loss and reserve. Startup inrush is not modelled in this example;
-      check the equipment and adapter requirements. The 80 W humidifier-on entry represents the
-      entire CPAP with heating, not an extra 80 W accessory. Choose one configuration per machine,
-      not both. These are illustrative inputs, not prescribed therapy settings.
+      CPAP without a humidifier uses ResMed's lab figure of 7 W for an AirSense 10 or AirSense 11,
+      8 hours (56 Wh) plus a phone charge, 80 Wh daily, 113 Wh nameplate after loss and reserve.
+      Startup inrush is not modelled in this example; check the equipment and adapter requirements.
+      The 55 W entry is the whole AirSense 11 with HumidAir 11 and ClimateLineAir 11, not an extra
+      55 W accessory. Humidifier only is a separate row (19 W on AirSense 11, 22 W on AirSense 10).
+      Choose one configuration per machine, not several. These are lab inputs for those ResMed
+      devices, not prescribed therapy settings, and other makers differ.
     </p>
 
     <h2 class="mt-12 text-xl font-semibold tracking-tight">Solar, if you recharge off grid</h2>
@@ -165,8 +167,8 @@ const steps = [
       </li>
       <li class="max-w-[68ch]">
         Device wattages are ranges, not constants. A fridge in a hot garage draws more than the same
-        fridge in a cool basement. A CPAP at a high pressure setting draws more than the 45 W or
-        80 W seed.
+        fridge in a cool basement. ResMed's AirSense table is a lab figure. Other settings and other
+        makers differ, and ResMed says to measure with a power meter when they do.
       </li>
       <li class="max-w-[68ch]">
         Dual-voltage stations: continuous watts on this site are the 120 V figure when the
