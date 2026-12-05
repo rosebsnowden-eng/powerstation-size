@@ -11,9 +11,10 @@
     "build": "npm run validate:data && npm run check && astro build && node scripts/copy-sitemaps.mjs",
     "preview": "astro preview",
     "astro": "astro",
-    "validate:data": "node scripts/validate-data.mjs",
+    "validate:data": "node scripts/validate-data.mjs && node scripts/audit-copy.mjs",
     "test": "node --test 'test/**/*.test.ts'",
     "audit:copy": "node scripts/audit-copy.mjs",
+    "check:site": "node scripts/check-dist.mjs",
     "check": "astro check"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^24.13.6",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3"
   }

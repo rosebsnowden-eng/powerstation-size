@@ -10,7 +10,7 @@ const cpapWet = devices.find((d) => d.id === 'cpap-humidifier');
 if (!cpapDry || !cpapWet) throw new Error('CPAP presets missing');
 
 // FAQ schema only. Reviews and medical-device schema are prohibited by
-// docs/04-compliance.md gate B.
+// AGENTS.md.
 const stages = [
   {
     title: 'You have not bought one yet',
