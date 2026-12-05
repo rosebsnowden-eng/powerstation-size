@@ -5,7 +5,7 @@
  * manufacturer or standards body, a source_url. Values marked "estimated"
  * are engineering ranges used to seed the calculator, NOT measurements.
  *
- * Compliance rule (docs/04-compliance.md, Gate B):
+ * Compliance rule (AGENTS.md):
  * CPAP configurations stay as separate entries. A dry machine, a humidifier,
  * and a humidifier with a heated tube are not one default.
  */

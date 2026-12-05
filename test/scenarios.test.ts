@@ -5,7 +5,7 @@
  * a typo in the markup but a scenario whose written claim no longer matches what
  * the math produces. These tests cover the two ways that happens: a row naming a
  * device that does not exist, and a scenario whose numbers drift away from the
- * figures documented in docs/06 and the README.
+ * figures documented in the test suite.
  *
  * Run with: npm test
  */
@@ -80,7 +80,7 @@ test('the encoded query round trips to the same load the page renders', () => {
 });
 
 test('the fridge outage scenario matches the documented figures', () => {
-  // docs/06 records 585 Wh daily and an 826 Wh recommendation for this load.
+  // The suite records 585 Wh daily and an 826 Wh recommendation for this load.
   // The scenario page and the README quote those numbers, so a change here is a
   // documentation change too, not just a code change.
   const scenario = getScenario('fridge-outage');

@@ -233,7 +233,7 @@ test('chargePlan uses the inverter efficiency passed in, not the default', () =>
 });
 
 test('the documented outage scenario produces the documented numbers', () => {
-  // This mirrors the manual verification in docs/06 and the README. If the
+  // This mirrors the manual verification in the test suite. If the
   // formula changes, this test is the tripwire.
   const outage = [
     device({ id: 'fridge-home', watts: 150, hours: 8, dutyCycle: 0.35, surgeWatts: 1200 }),
