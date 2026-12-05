@@ -6,7 +6,7 @@
  * start: a reader arriving from search has to know which rows to add before
  * they get any answer. A scenario hands them the load and the reasoning.
  *
- * Rules that keep these pages honest (docs/05-content-and-seo.md):
+ * Rules that keep these pages honest (AGENTS.md):
  *   - Every row references a device id in src/data/devices.ts. An unknown id
  *     throws at build time rather than silently producing a wrong load.
  *   - The page states which limit binds before it names any model. The answer
