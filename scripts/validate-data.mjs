@@ -2,7 +2,7 @@
 /**
  * Data gate for the spec database.
  *
- * This is the enforcement arm of docs/04-compliance.md gate C. The site's
+ * This is the enforcement arm of AGENTS.md. The site's
  * credibility rests on every published number being traceable to a
  * manufacturer page, so this script FAILS THE BUILD when a record is
  * incomplete, unverified, or still carrying placeholder text.
@@ -129,6 +129,13 @@ stations.forEach((s, i) => {
   if (s.source_quote != null && (typeof s.source_quote !== 'string' || s.source_quote.trim() === '')) {
     errors.push(`${where}: source_quote must be a non-empty string or omitted.`);
   }
+  if (s.availability != null && !['in_stock', 'out_of_stock', 'refurb_only', 'discontinued', 'unknown'].includes(s.availability)) {
+    errors.push(`${where}: availability "${s.availability}" is not one of in_stock, out_of_stock, refurb_only, discontinued, unknown.`);
+  }
+  if (s.price_usd_list != null && !(typeof s.price_updated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.price_updated))) {
+    errors.push(`${where}: price_usd_list requires price_updated as YYYY-MM-DD. A price without a date is not publishable.`);
+  }
+
   if (s.peak_is_surge === false && s.availability !== 'discontinued' && !(typeof s.source_quote === 'string' && s.source_quote.trim().length > 0)) {
     warnings.push(
       `${where}: current boost record has no source_quote. The surge-versus-boost table will show citation pending.`,
@@ -143,7 +150,7 @@ stations.forEach((s, i) => {
   if (brandLink && db.meta?.affiliate_approved !== true) {
     errors.push(
       `${where}: brand_program link present but meta.affiliate_approved is not true. ` +
-        `Unapproved brand links must not ship (docs/04-compliance.md gate E).`,
+        `Unapproved brand links must not ship (AGENTS.md).`,
     );
   }
   if (amazonLink) {

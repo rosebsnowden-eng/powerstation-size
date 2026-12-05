@@ -6,6 +6,7 @@
 import { appendFileSync, copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const src = join(dist, 'sitemap.xml');
@@ -69,3 +70,6 @@ for (const line of redirects.split('\n')) {
   }
 }
 console.log('redirect targets exist in dist');
+
+const gate = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'check-dist.mjs'), dist], { stdio: 'inherit' });
+if (gate.status !== 0) process.exit(gate.status ?? 1);
